@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * STUDYBRIDGE - Secure File Upload & Protected Download Helper
+ */
+class FileUpload
+{
+    /**
+     * Allowed MIME types mapped by lowercase file extension.
+     * Note: OpenXML formats (.docx, .pptx, .xlsx) may be detected by PHP fileinfo
+     * either as specific OOXML MIME types or as application/zip / application/octet-stream.
+     */
+    private const EXTENSION_MIME_MAP = [
+        'pdf'  => ['application/pdf'],
+        'txt'  => ['text/plain'],
+        'doc'  => ['application/msword', 'application/CDFV2', 'application/octet-stream'],
+        'docx' => [
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+        ],
+        'ppt'  => ['application/vnd.ms-powerpoint', 'application/CDFV2', 'application/octet-stream'],
+        'pptx' => [
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+        ],
+        'xls'  => ['application/vnd.ms-excel', 'application/CDFV2', 'application/octet-stream'],
+        'xlsx' => [
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/octet-stream',
+        ],
+        'zip'  => ['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'],
+        'jpg'  => ['image/jpeg'],
+        'jpeg' => ['image/jpeg'],
+        'png'  => ['image/png'],
+        'webp' => ['image/webp'],
+    ];
+
+    /**
+     * Validate and store an uploaded file safely outside the public web root.
+     */
+    public static function upload(
+        array $file,
+        string $destinationDir,
+        array $allowedExtensions,
+        int $maxBytes
+    ): array {
+        if (!isset($file['error']) || is_array($file['error'])) {
+            return ['success' => false, 'error' => 'Invalid file upload payload.'];
+        }
+
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            return ['success' => false, 'error' => self::translateUploadError((int) $file['error'])];
+        }
+
+        $tmpPath = (string) ($file['tmp_name'] ?? '');
+        if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+            return ['success' => false, 'error' => 'Uploaded file could not be verified.'];
+        }
+
+        $fileSize = (int) ($file['size'] ?? 0);
+        if ($fileSize <= 0) {
+            return ['success' => false, 'error' => 'Uploaded file cannot be empty.'];
+        }
+
+        if ($fileSize > $maxBytes) {
+            return [
+                'success' => false,
+                'error'   => 'File exceeds the maximum allowed size of ' . format_bytes($maxBytes) . '.',
+            ];
+        }
+
+        $originalName = basename((string) ($file['name'] ?? 'file'));
+        $extension = strtolower((string) pathinfo($originalName, PATHINFO_EXTENSION));
+
+        if ($extension === '' || !in_array($extension, $allowedExtensions, true)) {
+            return [
+                'success' => false,
+                'error'   => 'Unsupported file type. Allowed formats: ' . strtoupper(implode(', ', $allowedExtensions)) . '.',
+            ];
+        }
+
+        $detectedMime = self::detectMimeType($tmpPath);
+        $allowedMimes = self::EXTENSION_MIME_MAP[$extension] ?? [];
+
+        if ($detectedMime === '' || (!empty($allowedMimes) && !in_array($detectedMime, $allowedMimes, true))) {
+            return [
+                'success' => false,
+                'error'   => 'File content does not match the allowed .' . $extension . ' format.',
+            ];
+        }
+
+        if (!is_dir($destinationDir) && !mkdir($destinationDir, 0755, true)) {
+            return ['success' => false, 'error' => 'Server upload directory could not be prepared.'];
+        }
+
+        $storedName = bin2hex(random_bytes(16)) . '.' . $extension;
+        $targetPath = rtrim($destinationDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $storedName;
+
+        if (!move_uploaded_file($tmpPath, $targetPath)) {
+            return ['success' => false, 'error' => 'Failed to save uploaded file.'];
+        }
+
+        // Store path relative to UPLOAD_PATH for portability
+        $relativePath = ltrim(str_replace(UPLOAD_PATH, '', $targetPath), DIRECTORY_SEPARATOR);
+        $relativePath = str_replace('\\', '/', $relativePath);
+
+        return [
+            'success'       => true,
+            'original_name' => $originalName,
+            'stored_name'   => $storedName,
+            'file_path'     => $relativePath,
+            'extension'     => $extension,
+            'mime_type'     => $detectedMime,
+            'file_size'     => $fileSize,
+        ];
+    }
+
+    /**
+     * Resolve a relative path under storage/uploads/ safely (prevents directory traversal).
+     */
+    public static function resolveStoragePath(?string $relativePath): ?string
+    {
+        if ($relativePath === null || trim($relativePath) === '') {
+            return null;
+        }
+
+        $baseReal = realpath(UPLOAD_PATH);
+        if ($baseReal === false) {
+            return null;
+        }
+
+        $cleanRelative = ltrim(str_replace(['..', '\\'], ['', '/'], $relativePath), '/');
+        $candidate = $baseReal . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanRelative);
+        $realCandidate = realpath($candidate);
+
+        if ($realCandidate === false || !str_starts_with($realCandidate, $baseReal) || !is_file($realCandidate)) {
+            return null;
+        }
+
+        return $realCandidate;
+    }
+
+    /**
+     * Stream a protected file as a forced attachment download.
+     */
+    public static function streamDownload(
+        string $relativePath,
+        string $downloadFilename,
+        string $mimeType = 'application/octet-stream'
+    ): void {
+        $fullPath = self::resolveStoragePath($relativePath);
+        if ($fullPath === null) {
+            (new Router())->renderErrorPage(404, 'File Not Found', 'The requested file is unavailable on the server.');
+            exit;
+        }
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        $safeFilename = preg_replace('/[^a-zA-Z0-9._ -]/', '_', basename($downloadFilename)) ?: 'download';
+        $size = filesize($fullPath);
+
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Description: File Transfer');
+        header('Content-Type: ' . $mimeType);
+        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+        header('Cache-Control: private, must-revalidate');
+        header('Pragma: public');
+        if ($size !== false) {
+            header('Content-Length: ' . $size);
+        }
+
+        readfile($fullPath);
+        exit;
+    }
+
+    /**
+     * Stream an image stored under storage/uploads/ safely for inline display (e.g., user avatars).
+     */
+    public static function streamInlineImage(string $relativePath): void
+    {
+        $fullPath = self::resolveStoragePath($relativePath);
+        if ($fullPath === null) {
+            http_response_code(404);
+            exit;
+        }
+
+        $mime = self::detectMimeType($fullPath);
+        if (!str_starts_with($mime, 'image/')) {
+            http_response_code(403);
+            exit;
+        }
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Type: ' . $mime);
+        header('Cache-Control: private, max-age=3600');
+        $size = filesize($fullPath);
+        if ($size !== false) {
+            header('Content-Length: ' . $size);
+        }
+
+        readfile($fullPath);
+        exit;
+    }
+
+    /**
+     * Safely delete a stored file by its relative path inside storage/uploads/.
+     */
+    public static function delete(?string $relativePath): void
+    {
+        $fullPath = self::resolveStoragePath($relativePath);
+        if ($fullPath !== null && is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+    }
+
+    /**
+     * Detect actual MIME type using PHP fileinfo.
+     */
+    private static function detectMimeType(string $filePath): string
+    {
+        if (!function_exists('finfo_open')) {
+            return (string) (@mime_content_type($filePath) ?: '');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo === false) {
+            return '';
+        }
+
+        $mime = (string) (finfo_file($finfo, $filePath) ?: '');
+        finfo_close($finfo);
+        return $mime;
+    }
+
+    /**
+     * Translate PHP file upload error codes into readable messages.
+     */
+    private static function translateUploadError(int $errorCode): string
+    {
+        return match ($errorCode) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'The uploaded file exceeds the server upload size limit.',
+            UPLOAD_ERR_PARTIAL                        => 'The file was only partially uploaded. Please try again.',
+            UPLOAD_ERR_NO_FILE                        => 'Please select a file to upload.',
+            UPLOAD_ERR_NO_TMP_DIR                     => 'Server temporary upload folder is missing.',
+            UPLOAD_ERR_CANT_WRITE                     => 'Server failed to write uploaded file to disk.',
+            default                                   => 'An unexpected file upload error occurred.',
+        };
+    }
+}
