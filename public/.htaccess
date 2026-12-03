@@ -1,0 +1,15 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block access to hidden files (e.g., .htaccess, .git, .env)
+    RewriteRule "(^|/)\." - [F]
+
+    # Serve existing static files and folders directly (CSS, JS, images)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Forward all other requests to the front controller
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
