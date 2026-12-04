@@ -68,14 +68,23 @@
                             Select File
                             <span class="text-secondary fw-normal">(Max <?= e(format_bytes(MAX_MATERIAL_SIZE)) ?>)</span>
                         </label>
+                        <div class="sb-file-drop js-file-drop" data-input-target="matFile" tabindex="0" role="group" aria-label="Choose a learning material file or drop it here">
+                            <i class="bi bi-cloud-arrow-up fs-3 text-forest" aria-hidden="true"></i>
+                            <div class="fw-semibold text-navy">Drop a file here or choose one</div>
+                            <div class="small text-secondary">PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT, or ZIP · Maximum 10 MB</div>
+                            <div id="teacherMaterialInfo" class="sb-file-drop-info" role="status" aria-live="polite"></div>
+                            <button type="button" class="btn btn-outline-forest btn-sm mt-2 js-file-drop-trigger" data-input-target="matFile">
+                                Choose File
+                            </button>
+                        </div>
                         <input type="file"
-                               class="form-control"
+                               class="d-none"
                                id="matFile"
                                name="material_file"
                                accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip"
                                data-file-info="teacherMaterialInfo"
-                               required>
-                        <div id="teacherMaterialInfo" class="form-text text-forest fw-semibold"></div>
+                               data-max-bytes="<?= (int) MAX_MATERIAL_SIZE ?>"
+                               data-allowed-extensions="<?= e(implode(',', ALLOWED_MATERIAL_EXTENSIONS)) ?>">
                         <div class="form-text">Allowed: <?= e(strtoupper(implode(', ', ALLOWED_MATERIAL_EXTENSIONS))) ?></div>
                     </div>
 

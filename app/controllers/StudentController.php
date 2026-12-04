@@ -35,19 +35,27 @@ class StudentController extends Controller
     {
         Auth::requireRole('student');
         $studentId = (int) Auth::id();
+        $authUser = Auth::user();
+        $firstName = (string) ($authUser['first_name'] ?? 'Student');
 
         $stats = $this->enrollmentModel->getStudentOverviewStats($studentId);
-        $enrolledCourses = array_slice($this->enrollmentModel->getStudentCourses($studentId), 0, 4);
+        $allEnrolled = $this->enrollmentModel->getStudentCourses($studentId);
+        $recentMaterials = array_slice($this->enrollmentModel->getStudentMaterials($studentId), 0, 5);
         $pendingAssignments = array_slice($this->assignmentModel->getStudentAssignments($studentId, 0, 'pending'), 0, 5);
-        $announcements = $this->announcementModel->getForStudent($studentId, 4);
+        $recentNotifications = array_slice($this->notificationModel->getForUser($studentId, 5), 0, 4);
+        $announcements = $this->announcementModel->getForStudent($studentId, 3);
 
         $this->renderStudentView('student/dashboard', [
-            'pageTitle'          => 'Student Overview | ' . APP_NAME,
-            'headerTitle'        => 'Student Overview',
-            'stats'              => $stats,
-            'enrolledCourses'    => $enrolledCourses,
-            'pendingAssignments' => $pendingAssignments,
-            'announcements'      => $announcements,
+            'pageTitle'           => 'Student Dashboard | ' . APP_NAME,
+            'headerTitle'         => 'Hello, ' . $firstName . '!',
+            'headerSubtitle'      => 'Here is your academic overview and learning progress',
+            'stats'               => $stats,
+            'chartCourses'        => array_slice($allEnrolled, 0, 6),
+            'enrolledCourses'     => array_slice($allEnrolled, 0, 4),
+            'recentMaterials'     => $recentMaterials,
+            'pendingAssignments'  => $pendingAssignments,
+            'recentNotifications' => $recentNotifications,
+            'announcements'       => $announcements,
         ]);
     }
 
@@ -62,9 +70,10 @@ class StudentController extends Controller
         $courses = $this->enrollmentModel->getStudentCourses($studentId);
 
         $this->renderStudentView('student/courses', [
-            'pageTitle'   => 'My Courses | ' . APP_NAME,
-            'headerTitle' => 'My Enrolled Courses',
-            'courses'     => $courses,
+            'pageTitle'      => 'My Enrollments | ' . APP_NAME,
+            'headerTitle'    => 'My Enrollments',
+            'headerSubtitle' => 'Manage your enrolled courses and track lesson completion',
+            'courses'        => $courses,
         ]);
     }
 
@@ -172,13 +181,14 @@ class StudentController extends Controller
         $categories = $this->courseModel->getActiveCategories();
 
         $this->renderStudentView('student/browse', [
-            'pageTitle'    => 'Browse Courses | ' . APP_NAME,
-            'headerTitle'  => 'Browse Available Courses',
-            'courses'      => $courses,
-            'categories'   => $categories,
-            'search'       => $search,
-            'categorySlug' => $categorySlug,
-            'pagination'   => $pagination,
+            'pageTitle'      => 'Courses | ' . APP_NAME,
+            'headerTitle'    => 'Courses Catalog',
+            'headerSubtitle' => 'Discover available courses and enroll',
+            'courses'        => $courses,
+            'categories'     => $categories,
+            'search'         => $search,
+            'categorySlug'   => $categorySlug,
+            'pagination'     => $pagination,
         ]);
     }
 
@@ -256,6 +266,7 @@ class StudentController extends Controller
         $this->renderStudentView('student/materials', [
             'pageTitle'       => 'Learning Materials | ' . APP_NAME,
             'headerTitle'     => 'Learning Materials',
+            'headerSubtitle'  => 'Access and download authorized course study resources',
             'materials'       => $materials,
             'enrolledCourses' => $enrolledCourses,
             'selectedCourse'  => $courseId,
@@ -282,7 +293,8 @@ class StudentController extends Controller
 
         $this->renderStudentView('student/assignments', [
             'pageTitle'       => 'Assignments | ' . APP_NAME,
-            'headerTitle'     => 'My Assignments',
+            'headerTitle'     => 'Assignments',
+            'headerSubtitle'  => 'View deadlines and submit your coursework',
             'assignments'     => $assignments,
             'enrolledCourses' => $enrolledCourses,
             'selectedCourse'  => $courseId,
@@ -371,7 +383,6 @@ class StudentController extends Controller
 
             $uploadedFile = $uploadResult;
 
-            // Remove previous file if student is replacing their submission
             if (!empty($assignment['submission_file_path'])) {
                 FileUpload::delete((string) $assignment['submission_file_path']);
             }
@@ -385,7 +396,6 @@ class StudentController extends Controller
             $isPastDue
         );
 
-        // Notify the course teacher
         $authUser = Auth::user();
         $studentName = trim(($authUser['first_name'] ?? 'Student') . ' ' . ($authUser['last_name'] ?? ''));
         $this->notificationModel->createNotification(
@@ -412,9 +422,10 @@ class StudentController extends Controller
         $submissions = $this->assignmentModel->getStudentSubmissions($studentId);
 
         $this->renderStudentView('student/submissions', [
-            'pageTitle'   => 'My Submissions | ' . APP_NAME,
-            'headerTitle' => 'Assignment Submissions',
-            'submissions' => $submissions,
+            'pageTitle'      => 'Submissions | ' . APP_NAME,
+            'headerTitle'    => 'Submissions',
+            'headerSubtitle' => 'Review your uploaded assignment files and status',
+            'submissions'    => $submissions,
         ]);
     }
 
@@ -430,10 +441,11 @@ class StudentController extends Controller
         $stats = $this->enrollmentModel->getStudentOverviewStats($studentId);
 
         $this->renderStudentView('student/grades', [
-            'pageTitle'   => 'Grades & Feedback | ' . APP_NAME,
-            'headerTitle' => 'Grades & Teacher Feedback',
-            'grades'      => $grades,
-            'stats'       => $stats,
+            'pageTitle'      => 'Grades | ' . APP_NAME,
+            'headerTitle'    => 'Grades & Feedback',
+            'headerSubtitle' => 'Monitor your academic scores and instructor remarks',
+            'grades'         => $grades,
+            'stats'          => $stats,
         ]);
     }
 
@@ -448,9 +460,10 @@ class StudentController extends Controller
         $notifications = $this->notificationModel->getForUser($studentId, 50);
 
         $this->renderStudentView('student/notifications', [
-            'pageTitle'     => 'Notifications | ' . APP_NAME,
-            'headerTitle'   => 'Notifications',
-            'notifications' => $notifications,
+            'pageTitle'      => 'Notifications | ' . APP_NAME,
+            'headerTitle'    => 'Notifications',
+            'headerSubtitle' => 'Recent academic updates and grading alerts',
+            'notifications'  => $notifications,
         ]);
     }
 
@@ -486,9 +499,10 @@ class StudentController extends Controller
         $profile = $this->userModel->findWithProfile((int) Auth::id());
 
         $this->renderStudentView('student/profile', [
-            'pageTitle'   => 'My Profile | ' . APP_NAME,
-            'headerTitle' => 'My Profile',
-            'profile'     => $profile,
+            'pageTitle'      => 'Profile | ' . APP_NAME,
+            'headerTitle'    => 'Profile',
+            'headerSubtitle' => 'Manage your personal details and profile picture',
+            'profile'        => $profile,
         ]);
     }
 
@@ -520,14 +534,8 @@ class StudentController extends Controller
 
         $currentUser = $this->userModel->findWithProfile($userId);
 
-        // Handle optional profile picture upload
         if (isset($_FILES['avatar']) && (int) ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $upload = FileUpload::upload(
-                $_FILES['avatar'],
-                AVATAR_UPLOAD_PATH,
-                ALLOWED_IMAGE_EXTENSIONS,
-                MAX_AVATAR_SIZE
-            );
+            $upload = FileUpload::uploadProfileImage($_FILES['avatar']);
 
             if (!$upload['success']) {
                 Auth::setFlash('danger', $upload['error']);
@@ -535,7 +543,7 @@ class StudentController extends Controller
             }
 
             if (!empty($currentUser['avatar_path'])) {
-                FileUpload::delete((string) $currentUser['avatar_path']);
+                FileUpload::deleteProfileImage((string) $currentUser['avatar_path']);
             }
 
             $this->userModel->updateAvatar($userId, $upload['file_path']);
@@ -569,9 +577,10 @@ class StudentController extends Controller
         $profile = $this->userModel->findWithProfile((int) Auth::id());
 
         $this->renderStudentView('student/settings', [
-            'pageTitle'   => 'Account Settings | ' . APP_NAME,
-            'headerTitle' => 'Account Settings',
-            'profile'     => $profile,
+            'pageTitle'      => 'Settings | ' . APP_NAME,
+            'headerTitle'    => 'Account Settings',
+            'headerSubtitle' => 'Update your password and account security',
+            'profile'        => $profile,
         ]);
     }
 
@@ -612,7 +621,6 @@ class StudentController extends Controller
 
     /**
      * Protected Learning Material Download (GET /materials/{id}/download)
-     * Accessible to enrolled students, course teacher, or administrator.
      */
     public function downloadMaterial(int $id): void
     {
@@ -652,7 +660,6 @@ class StudentController extends Controller
 
     /**
      * Protected Assignment Submission File Download (GET /submissions/{id}/download)
-     * Accessible to owning student, course teacher, or administrator.
      */
     public function downloadSubmission(int $id): void
     {
@@ -691,7 +698,13 @@ class StudentController extends Controller
             exit;
         }
 
-        FileUpload::streamInlineImage((string) $user['avatar_path']);
+        $avatarPath = (string) $user['avatar_path'];
+        if (str_starts_with(ltrim($avatarPath, '/'), 'uploads/')) {
+            header('Location: ' . url($avatarPath));
+            exit;
+        }
+
+        FileUpload::streamInlineImage($avatarPath);
     }
 
     /**

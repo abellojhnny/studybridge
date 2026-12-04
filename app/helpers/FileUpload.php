@@ -52,59 +52,20 @@ class FileUpload
         array $allowedExtensions,
         int $maxBytes
     ): array {
-        if (!isset($file['error']) || is_array($file['error'])) {
-            return ['success' => false, 'error' => 'Invalid file upload payload.'];
+        $validation = self::validateUploadPayload($file, $allowedExtensions, $maxBytes);
+        if (!$validation['success']) {
+            return $validation;
         }
 
-        if ($file['error'] !== UPLOAD_ERR_OK) {
-            return ['success' => false, 'error' => self::translateUploadError((int) $file['error'])];
+        if (!self::ensureDirectory($destinationDir)) {
+            return ['success' => false, 'error' => 'Server upload directory could not be created or is not writable. Check the storage/uploads folder permissions.'];
         }
 
-        $tmpPath = (string) ($file['tmp_name'] ?? '');
-        if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
-            return ['success' => false, 'error' => 'Uploaded file could not be verified.'];
-        }
-
-        $fileSize = (int) ($file['size'] ?? 0);
-        if ($fileSize <= 0) {
-            return ['success' => false, 'error' => 'Uploaded file cannot be empty.'];
-        }
-
-        if ($fileSize > $maxBytes) {
-            return [
-                'success' => false,
-                'error'   => 'File exceeds the maximum allowed size of ' . format_bytes($maxBytes) . '.',
-            ];
-        }
-
-        $originalName = basename((string) ($file['name'] ?? 'file'));
-        $extension = strtolower((string) pathinfo($originalName, PATHINFO_EXTENSION));
-
-        if ($extension === '' || !in_array($extension, $allowedExtensions, true)) {
-            return [
-                'success' => false,
-                'error'   => 'Unsupported file type. Allowed formats: ' . strtoupper(implode(', ', $allowedExtensions)) . '.',
-            ];
-        }
-
-        $detectedMime = self::detectMimeType($tmpPath);
-        $allowedMimes = self::EXTENSION_MIME_MAP[$extension] ?? [];
-
-        if ($detectedMime === '' || (!empty($allowedMimes) && !in_array($detectedMime, $allowedMimes, true))) {
-            return [
-                'success' => false,
-                'error'   => 'File content does not match the allowed .' . $extension . ' format.',
-            ];
-        }
-
-        if (!is_dir($destinationDir) && !mkdir($destinationDir, 0755, true)) {
-            return ['success' => false, 'error' => 'Server upload directory could not be prepared.'];
-        }
-
+        $extension = $validation['extension'];
         $storedName = bin2hex(random_bytes(16)) . '.' . $extension;
         $targetPath = rtrim($destinationDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $storedName;
 
-        if (!move_uploaded_file($tmpPath, $targetPath)) {
+        if (!move_uploaded_file((string) $file['tmp_name'], $targetPath)) {
             return ['success' => false, 'error' => 'Failed to save uploaded file.'];
         }
 
@@ -114,13 +75,93 @@ class FileUpload
 
         return [
             'success'       => true,
-            'original_name' => $originalName,
+            'original_name' => $validation['original_name'],
             'stored_name'   => $storedName,
             'file_path'     => $relativePath,
             'extension'     => $extension,
-            'mime_type'     => $detectedMime,
-            'file_size'     => $fileSize,
+            'mime_type'     => $validation['mime_type'],
+            'file_size'     => $validation['file_size'],
         ];
+    }
+
+    /**
+     * Validate and save a user profile picture inside public/uploads/profiles/.
+     */
+    public static function uploadProfileImage(array $file): array
+    {
+        $validation = self::validateUploadPayload($file, ALLOWED_IMAGE_EXTENSIONS, MAX_AVATAR_SIZE);
+        if (!$validation['success']) {
+            return $validation;
+        }
+
+        $destinationDir = PROFILE_UPLOAD_PATH;
+        if (!self::ensureDirectory($destinationDir)) {
+            return ['success' => false, 'error' => 'Profile upload directory (public/uploads/profiles/) could not be created or is not writable.'];
+        }
+
+        $extension = $validation['extension'];
+        $storedName = 'profile_' . bin2hex(random_bytes(12)) . '.' . $extension;
+        $targetPath = rtrim($destinationDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $storedName;
+
+        if (!move_uploaded_file((string) $file['tmp_name'], $targetPath)) {
+            return ['success' => false, 'error' => 'Failed to save uploaded profile picture.'];
+        }
+
+        return [
+            'success'       => true,
+            'original_name' => $validation['original_name'],
+            'stored_name'   => $storedName,
+            'file_path'     => 'uploads/profiles/' . $storedName,
+            'extension'     => $extension,
+            'mime_type'     => $validation['mime_type'],
+            'file_size'     => $validation['file_size'],
+        ];
+    }
+
+    /**
+     * Safely remove an old profile picture from public/uploads/profiles/ (or legacy storage/uploads/avatars/).
+     */
+    public static function deleteProfileImage(?string $relativePath): void
+    {
+        if ($relativePath === null || trim($relativePath) === '') {
+            return;
+        }
+
+        $cleanRelative = ltrim(str_replace(['..', '\\'], ['', '/'], $relativePath), '/');
+
+        if (str_starts_with($cleanRelative, 'uploads/profiles/')) {
+            $uploadsBase = realpath(PUBLIC_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'profiles');
+            if ($uploadsBase === false) {
+                return;
+            }
+
+            $fileName = basename($cleanRelative);
+            $candidate = realpath($uploadsBase . DIRECTORY_SEPARATOR . $fileName);
+            if ($candidate !== false && str_starts_with($candidate, $uploadsBase) && is_file($candidate)) {
+                @unlink($candidate);
+            }
+            return;
+        }
+
+        self::delete($cleanRelative);
+    }
+
+    /**
+     * Resolve the public URL for a stored user avatar path.
+     */
+    public static function profileImageUrl(?string $avatarPath, ?int $userId = null): ?string
+    {
+        if ($avatarPath === null || trim($avatarPath) === '') {
+            return null;
+        }
+
+        $clean = ltrim(str_replace('\\', '/', $avatarPath), '/');
+
+        if (str_starts_with($clean, 'uploads/')) {
+            return url($clean);
+        }
+
+        return $userId !== null ? url('/media/avatar/' . $userId) : null;
     }
 
     /**
@@ -184,7 +225,7 @@ class FileUpload
     }
 
     /**
-     * Stream an image stored under storage/uploads/ safely for inline display (e.g., user avatars).
+     * Stream an image stored under storage/uploads/ safely for inline display (e.g., legacy avatars).
      */
     public static function streamInlineImage(string $relativePath): void
     {
@@ -225,6 +266,78 @@ class FileUpload
         if ($fullPath !== null && is_file($fullPath)) {
             @unlink($fullPath);
         }
+    }
+
+    /**
+     * Shared upload payload validation (error code, size, extension, and finfo MIME type).
+     */
+    private static function ensureDirectory(string $directory): bool
+    {
+        if (is_dir($directory)) {
+            return is_writable($directory);
+        }
+
+        if (!mkdir($directory, 0755, true) && !is_dir($directory)) {
+            return false;
+        }
+
+        return is_writable($directory);
+    }
+
+    private static function validateUploadPayload(array $file, array $allowedExtensions, int $maxBytes): array
+    {
+        if (!isset($file['error']) || is_array($file['error'])) {
+            return ['success' => false, 'error' => 'Invalid file upload payload.'];
+        }
+
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            return ['success' => false, 'error' => self::translateUploadError((int) $file['error'])];
+        }
+
+        $tmpPath = (string) ($file['tmp_name'] ?? '');
+        if ($tmpPath === '' || !is_uploaded_file($tmpPath)) {
+            return ['success' => false, 'error' => 'Uploaded file could not be verified.'];
+        }
+
+        $fileSize = (int) ($file['size'] ?? 0);
+        if ($fileSize <= 0) {
+            return ['success' => false, 'error' => 'Uploaded file cannot be empty.'];
+        }
+
+        if ($fileSize > $maxBytes) {
+            return [
+                'success' => false,
+                'error'   => 'File exceeds the maximum allowed size of ' . format_bytes($maxBytes) . '.',
+            ];
+        }
+
+        $originalName = basename((string) ($file['name'] ?? 'file'));
+        $extension = strtolower((string) pathinfo($originalName, PATHINFO_EXTENSION));
+
+        if ($extension === '' || !in_array($extension, $allowedExtensions, true)) {
+            return [
+                'success' => false,
+                'error'   => 'Unsupported file type. Allowed formats: ' . strtoupper(implode(', ', $allowedExtensions)) . '.',
+            ];
+        }
+
+        $detectedMime = self::detectMimeType($tmpPath);
+        $allowedMimes = self::EXTENSION_MIME_MAP[$extension] ?? [];
+
+        if ($detectedMime === '' || (!empty($allowedMimes) && !in_array($detectedMime, $allowedMimes, true))) {
+            return [
+                'success' => false,
+                'error'   => 'File content does not match the allowed .' . $extension . ' format.',
+            ];
+        }
+
+        return [
+            'success'       => true,
+            'original_name' => $originalName,
+            'extension'     => $extension,
+            'mime_type'     => $detectedMime,
+            'file_size'     => $fileSize,
+        ];
     }
 
     /**

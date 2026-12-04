@@ -317,17 +317,41 @@ class Enrollment extends Model
             ['student_id' => $studentId]
         );
 
+        $availableMaterialsRow = $this->db->fetch(
+            'SELECT COUNT(*) AS total
+             FROM learning_materials lm
+             INNER JOIN courses c ON c.id = lm.course_id
+             INNER JOIN course_enrollments ce ON ce.course_id = c.id
+             WHERE ce.student_id = :student_id
+               AND ce.status != \'dropped\'
+               AND c.status = \'published\'',
+            ['student_id' => $studentId]
+        );
+
         $pendingAssignmentsRow = $this->db->fetch(
             'SELECT COUNT(*) AS total
              FROM assignments a
              INNER JOIN course_enrollments ce ON ce.course_id = a.course_id
+             INNER JOIN courses c ON c.id = a.course_id
              LEFT JOIN assignment_submissions sub
                ON sub.assignment_id = a.id AND sub.student_id = ce.student_id
              WHERE ce.student_id = :student_id
                AND ce.status != \'dropped\'
+               AND c.status = \'published\'
                AND a.status = \'published\'
                AND sub.id IS NULL',
             ['student_id' => $studentId]
+        );
+
+        $completedAssignmentsRow = $this->db->fetch(
+            'SELECT COUNT(*) AS total
+             FROM assignment_submissions sub
+             INNER JOIN assignments a ON a.id = sub.assignment_id
+             INNER JOIN course_enrollments ce ON ce.course_id = a.course_id
+             WHERE sub.student_id = :student_id_sub
+               AND ce.student_id = :student_id_ce
+               AND ce.status != \'dropped\'',
+            ['student_id_sub' => $studentId, 'student_id_ce' => $studentId]
         );
 
         $avgGradeRow = $this->db->fetch(
@@ -341,12 +365,14 @@ class Enrollment extends Model
         );
 
         return [
-            'enrolled_courses'    => (int) ($enrolledRow['total'] ?? 0),
-            'completed_courses'   => (int) ($completedCoursesRow['total'] ?? 0),
-            'avg_progress'        => round((float) ($enrolledRow['avg_progress'] ?? 0), 1),
-            'pending_assignments' => (int) ($pendingAssignmentsRow['total'] ?? 0),
-            'avg_grade_percent'   => round((float) ($avgGradeRow['avg_percent'] ?? 0), 1),
-            'graded_count'        => (int) ($avgGradeRow['graded_count'] ?? 0),
+            'enrolled_courses'      => (int) ($enrolledRow['total'] ?? 0),
+            'completed_courses'     => (int) ($completedCoursesRow['total'] ?? 0),
+            'available_materials'   => (int) ($availableMaterialsRow['total'] ?? 0),
+            'avg_progress'          => round((float) ($enrolledRow['avg_progress'] ?? 0), 1),
+            'pending_assignments'   => (int) ($pendingAssignmentsRow['total'] ?? 0),
+            'completed_assignments' => (int) ($completedAssignmentsRow['total'] ?? 0),
+            'avg_grade_percent'     => round((float) ($avgGradeRow['avg_percent'] ?? 0), 1),
+            'graded_count'          => (int) ($avgGradeRow['graded_count'] ?? 0),
         ];
     }
 }

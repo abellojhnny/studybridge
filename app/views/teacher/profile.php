@@ -3,20 +3,36 @@ $firstName = (string) ($profile['first_name'] ?? 'Teacher');
 $lastName = (string) ($profile['last_name'] ?? '');
 $fullName = trim($firstName . ' ' . $lastName);
 $initials = strtoupper(substr($firstName, 0, 1) . substr($lastName !== '' ? $lastName : $firstName, 0, 1));
+$avatarUrl = FileUpload::profileImageUrl(
+    $profile['avatar_path'] ?? null,
+    isset($profile['id']) ? (int) $profile['id'] : null
+);
 ?>
 
 <div class="row g-4">
-    <!-- Faculty Summary Card -->
+    <!-- Faculty Summary Card with Clickable Circular Avatar -->
     <div class="col-lg-4">
         <div class="sb-card p-4 text-center">
-            <div class="mb-3 d-flex justify-content-center">
-                <?php if (!empty($profile['avatar_path'])): ?>
-                    <img src="<?= e(url('/media/avatar/' . (int) $profile['id'])) ?>"
+            <div class="mb-3">
+                <div class="sb-avatar-picker js-avatar-trigger"
+                     data-input-target="teacherAvatarInput"
+                     role="button"
+                     tabindex="0"
+                     title="Click to change profile picture">
+                    <img src="<?= $avatarUrl !== null ? e($avatarUrl) : '' ?>"
                          alt="<?= e($fullName) ?>"
-                         class="sb-avatar sb-avatar-lg">
-                <?php else: ?>
-                    <span class="sb-avatar sb-avatar-lg"><?= e($initials) ?></span>
-                <?php endif; ?>
+                         id="teacherAvatarPreviewImg"
+                         class="sb-avatar-preview <?= $avatarUrl === null ? 'd-none' : '' ?>">
+                    <span id="teacherAvatarInitialsFallback"
+                          class="sb-avatar sb-avatar-xl <?= $avatarUrl !== null ? 'd-none' : '' ?>">
+                        <?= e($initials) ?>
+                    </span>
+                    <span class="sb-avatar-overlay">
+                        <i class="bi bi-camera-fill"></i>
+                        <span>Change Photo</span>
+                    </span>
+                </div>
+                <div class="small text-secondary mt-2">Click photo to choose a new picture</div>
             </div>
 
             <h2 class="h5 mb-1"><?= e($fullName) ?></h2>
@@ -50,7 +66,31 @@ $initials = strtoupper(substr($firstName, 0, 1) . substr($lastName !== '' ? $las
             <form action="<?= e(url('/teacher/profile')) ?>" method="POST" enctype="multipart/form-data">
                 <?= csrf_field() ?>
 
+                <!-- Hidden file input triggered by clicking the circular avatar -->
+                <input type="file"
+                       class="d-none js-avatar-input"
+                       id="teacherAvatarInput"
+                       name="avatar"
+                       accept=".jpg,.jpeg,.png,.webp"
+                       data-preview-img="teacherAvatarPreviewImg"
+                       data-fallback-el="teacherAvatarInitialsFallback"
+                       data-file-info="teacherAvatarFileInfo">
+
                 <div class="row g-3">
+                    <div class="col-12">
+                        <div class="p-3 rounded-3 bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <div class="small fw-semibold text-navy">Profile Picture</div>
+                                <div id="teacherAvatarFileInfo" class="small text-forest fw-semibold">
+                                    Click your circular picture on the left or use the button to select JPG, PNG, or WEBP (max <?= e(format_bytes(MAX_AVATAR_SIZE)) ?>).
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline-forest btn-sm js-avatar-trigger" data-input-target="teacherAvatarInput">
+                                <i class="bi bi-image me-1"></i> Choose Image
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="col-md-6">
                         <label for="teacherFirstName" class="form-label">First Name</label>
                         <input type="text"
@@ -96,20 +136,6 @@ $initials = strtoupper(substr($firstName, 0, 1) . substr($lastName !== '' ? $las
                                id="teacherPhone"
                                name="phone"
                                value="<?= e($profile['phone'] ?? '') ?>">
-                    </div>
-
-                    <div class="col-md-6">
-                        <label for="teacherAvatar" class="form-label">
-                            Profile Picture
-                            <span class="text-secondary fw-normal">(Max <?= e(format_bytes(MAX_AVATAR_SIZE)) ?>)</span>
-                        </label>
-                        <input type="file"
-                               class="form-control"
-                               id="teacherAvatar"
-                               name="avatar"
-                               accept=".jpg,.jpeg,.png,.webp"
-                               data-file-info="teacherAvatarInfo">
-                        <div id="teacherAvatarInfo" class="form-text text-forest fw-semibold"></div>
                     </div>
 
                     <div class="col-12">

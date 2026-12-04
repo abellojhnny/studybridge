@@ -244,5 +244,8 @@ class App
         $this->router->get('/admin/logs', [AdminController::class, 'logs']);
         $this->router->get('/admin/settings', [AdminController::class, 'settings']);
         $this->router->post('/admin/settings', [AdminController::class, 'updateSettings']);
+        $this->router->get('/admin/profile', [AdminController::class, 'profile']);
+        $this->router->post('/admin/profile', [AdminController::class, 'updateProfile']);
+        $this->router->post('/admin/profile/password', [AdminController::class, 'updatePassword']);
     }
 }

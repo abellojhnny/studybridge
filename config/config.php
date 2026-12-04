@@ -50,11 +50,14 @@ define('STORAGE_PATH', ROOT_PATH . DIRECTORY_SEPARATOR . 'storage');
 define('LOG_PATH', STORAGE_PATH . DIRECTORY_SEPARATOR . 'logs');
 define('UPLOAD_PATH', STORAGE_PATH . DIRECTORY_SEPARATOR . 'uploads');
 
-// Specific upload subdirectories
+// Protected upload subdirectories (outside public web root)
 define('MATERIAL_UPLOAD_PATH', UPLOAD_PATH . DIRECTORY_SEPARATOR . 'materials');
 define('SUBMISSION_UPLOAD_PATH', UPLOAD_PATH . DIRECTORY_SEPARATOR . 'submissions');
 define('AVATAR_UPLOAD_PATH', UPLOAD_PATH . DIRECTORY_SEPARATOR . 'avatars');
 define('COURSE_THUMB_UPLOAD_PATH', UPLOAD_PATH . DIRECTORY_SEPARATOR . 'courses');
+
+// Public profile picture upload folder (public/uploads/profiles/)
+define('PROFILE_UPLOAD_PATH', PUBLIC_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'profiles');
 
 // -----------------------------------------------------------------------------
 // Database Configuration (MySQL / MariaDB via PDO)

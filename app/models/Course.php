@@ -438,13 +438,51 @@ class Course extends Model
             ['teacher_id' => $teacherId]
         );
 
+        $gradedSubsRow = $this->db->fetch(
+            'SELECT COUNT(*) AS total
+             FROM assignment_submissions sub
+             INNER JOIN assignments a ON a.id = sub.assignment_id
+             INNER JOIN courses c ON c.id = a.course_id
+             INNER JOIN grades g ON g.submission_id = sub.id
+             WHERE c.teacher_id = :teacher_id',
+            ['teacher_id' => $teacherId]
+        );
+
+        $pendingCount = (int) ($pendingSubsRow['total'] ?? 0);
+        $gradedCount = (int) ($gradedSubsRow['total'] ?? 0);
+
         return [
             'total_courses'       => (int) ($coursesRow['total'] ?? 0),
             'published_courses'   => (int) ($coursesRow['published'] ?? 0),
             'enrolled_students'   => (int) ($studentsRow['total'] ?? 0),
             'total_materials'     => (int) ($materialsRow['total'] ?? 0),
-            'pending_submissions' => (int) ($pendingSubsRow['total'] ?? 0),
+            'pending_submissions' => $pendingCount,
+            'graded_submissions'  => $gradedCount,
+            'total_submissions'   => $pendingCount + $gradedCount,
         ];
+    }
+
+    /**
+     * Get per-course enrollment and average completion analytics for Teacher charts.
+     */
+    public function getTeacherCourseAnalytics(int $teacherId, int $limit = 6): array
+    {
+        $sql = 'SELECT c.id, c.course_code, c.title,
+                       COUNT(DISTINCT CASE WHEN ce.status != \'dropped\' THEN ce.id END) AS students_count,
+                       COALESCE(AVG(CASE WHEN ce.status != \'dropped\' THEN ce.progress_percent END), 0) AS avg_progress
+                FROM courses c
+                LEFT JOIN course_enrollments ce ON ce.course_id = c.id
+                WHERE c.teacher_id = :teacher_id
+                GROUP BY c.id, c.course_code, c.title
+                ORDER BY students_count DESC, c.created_at DESC
+                LIMIT :limit';
+
+        $stmt = $this->db->getConnection()->prepare($sql);
+        $stmt->bindValue(':teacher_id', $teacherId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
     }
 
     /**

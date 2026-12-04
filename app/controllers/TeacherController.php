@@ -36,21 +36,30 @@ class TeacherController extends Controller
     public function dashboard(): void
     {
         $teacherId = (int) Auth::id();
+        $authUser = Auth::user();
+        $firstName = (string) ($authUser['first_name'] ?? 'Instructor');
 
         $stats = $this->courseModel->getTeacherOverviewStats($teacherId);
+        $courseAnalytics = $this->courseModel->getTeacherCourseAnalytics($teacherId, 6);
         $courses = array_slice($this->courseModel->getByTeacher($teacherId), 0, 4);
+        $recentMaterials = array_slice($this->materialModel->getByTeacher($teacherId), 0, 5);
         $pendingSubmissions = array_slice(
             $this->assignmentModel->getSubmissionsForTeacher($teacherId, 0, 'pending'),
             0,
-            6
+            5
         );
+        $recentAnnouncements = array_slice($this->announcementModel->getByAuthor($teacherId), 0, 3);
 
         $this->view('teacher/dashboard', [
-            'pageTitle'          => 'Teacher Overview | ' . APP_NAME,
-            'headerTitle'        => 'Teacher Overview',
-            'stats'              => $stats,
-            'courses'            => $courses,
-            'pendingSubmissions' => $pendingSubmissions,
+            'pageTitle'           => 'Teacher Dashboard | ' . APP_NAME,
+            'headerTitle'         => 'Hello, ' . $firstName . '!',
+            'headerSubtitle'      => 'Manage your courses, study materials, and student evaluations',
+            'stats'               => $stats,
+            'courseAnalytics'     => $courseAnalytics,
+            'courses'             => $courses,
+            'recentMaterials'     => $recentMaterials,
+            'pendingSubmissions'  => $pendingSubmissions,
+            'recentAnnouncements' => $recentAnnouncements,
         ], 'dashboard');
     }
 
@@ -63,9 +72,10 @@ class TeacherController extends Controller
         $courses = $this->courseModel->getByTeacher($teacherId);
 
         $this->view('teacher/courses', [
-            'pageTitle'   => 'My Courses | ' . APP_NAME,
-            'headerTitle' => 'My Courses',
-            'courses'     => $courses,
+            'pageTitle'      => 'My Courses | ' . APP_NAME,
+            'headerTitle'    => 'Courses',
+            'headerSubtitle' => 'Create, edit, and publish your academic courses',
+            'courses'        => $courses,
         ], 'dashboard');
     }
 
@@ -77,10 +87,11 @@ class TeacherController extends Controller
         $categories = $this->courseModel->getActiveCategories();
 
         $this->view('teacher/course-form', [
-            'pageTitle'   => 'Create Course | ' . APP_NAME,
-            'headerTitle' => 'Create New Course',
-            'categories'  => $categories,
-            'course'      => null,
+            'pageTitle'      => 'Create Course | ' . APP_NAME,
+            'headerTitle'    => 'Create New Course',
+            'headerSubtitle' => 'Set up a new course syllabus and publish to catalog',
+            'categories'     => $categories,
+            'course'         => null,
         ], 'dashboard');
     }
 
@@ -141,10 +152,11 @@ class TeacherController extends Controller
         $categories = $this->courseModel->getActiveCategories();
 
         $this->view('teacher/course-form', [
-            'pageTitle'   => 'Edit Course | ' . APP_NAME,
-            'headerTitle' => 'Edit Course: ' . $course['course_code'],
-            'categories'  => $categories,
-            'course'      => $course,
+            'pageTitle'      => 'Edit Course | ' . APP_NAME,
+            'headerTitle'    => 'Edit Course: ' . $course['course_code'],
+            'headerSubtitle' => 'Update course syllabus and visibility',
+            'categories'     => $categories,
+            'course'         => $course,
         ], 'dashboard');
     }
 
@@ -205,7 +217,6 @@ class TeacherController extends Controller
             $this->redirect('/teacher/courses');
         }
 
-        // Remove physical learning material files attached to this course
         $materials = $this->materialModel->getByTeacher($teacherId, $id);
         foreach ($materials as $mat) {
             FileUpload::delete((string) $mat['file_path']);
@@ -232,7 +243,8 @@ class TeacherController extends Controller
 
         $this->view('teacher/lessons', [
             'pageTitle'      => 'Manage Lessons | ' . APP_NAME,
-            'headerTitle'    => 'Manage Course Lessons',
+            'headerTitle'    => 'Lessons',
+            'headerSubtitle' => 'Organize course lessons by module and preview access',
             'courses'        => $courses,
             'lessons'        => $lessons,
             'selectedCourse' => $selectedCourse,
@@ -328,7 +340,8 @@ class TeacherController extends Controller
 
         $this->view('teacher/materials', [
             'pageTitle'      => 'Learning Materials | ' . APP_NAME,
-            'headerTitle'    => 'Upload & Manage Learning Materials',
+            'headerTitle'    => 'Learning Materials',
+            'headerSubtitle' => 'Upload PDF, DOCX, PPTX, XLSX, and study resources',
             'courses'        => $courses,
             'lessons'        => $lessons,
             'materials'      => $materials,
@@ -448,8 +461,9 @@ class TeacherController extends Controller
         $editingAssignment = $editId > 0 ? $this->assignmentModel->findOwnedByTeacher($editId, $teacherId) : null;
 
         $this->view('teacher/assignments', [
-            'pageTitle'         => 'Assignment Management | ' . APP_NAME,
-            'headerTitle'       => 'Assignment Management',
+            'pageTitle'         => 'Assignments | ' . APP_NAME,
+            'headerTitle'       => 'Assignments',
+            'headerSubtitle'    => 'Create coursework tasks and configure deadlines',
             'courses'           => $courses,
             'lessons'           => $lessons,
             'assignments'       => $assignments,
@@ -573,8 +587,9 @@ class TeacherController extends Controller
         $submissions = $this->assignmentModel->getSubmissionsForTeacher($teacherId, $selectedCourse, $statusFilter);
 
         $this->view('teacher/submissions', [
-            'pageTitle'      => 'Student Submissions | ' . APP_NAME,
+            'pageTitle'      => 'Submissions | ' . APP_NAME,
             'headerTitle'    => 'Student Submissions',
+            'headerSubtitle' => 'Download and evaluate uploaded coursework',
             'courses'        => $courses,
             'submissions'    => $submissions,
             'selectedCourse' => $selectedCourse,
@@ -659,7 +674,8 @@ class TeacherController extends Controller
 
         $this->view('teacher/students', [
             'pageTitle'      => 'Enrolled Students | ' . APP_NAME,
-            'headerTitle'    => 'Enrolled Students & Performance',
+            'headerTitle'    => 'Enrolled Students',
+            'headerSubtitle' => 'Monitor student lesson progress and average grades',
             'courses'        => $courses,
             'students'       => $students,
             'selectedCourse' => $selectedCourse,
@@ -679,7 +695,8 @@ class TeacherController extends Controller
 
         $this->view('teacher/grades', [
             'pageTitle'      => 'Grades & Feedback | ' . APP_NAME,
-            'headerTitle'    => 'Grades & Feedback Overview',
+            'headerTitle'    => 'Grades & Feedback',
+            'headerSubtitle' => 'Review evaluated scores and written remarks',
             'courses'        => $courses,
             'grades'         => $grades,
             'selectedCourse' => $selectedCourse,
@@ -696,10 +713,11 @@ class TeacherController extends Controller
         $announcements = $this->announcementModel->getByAuthor($teacherId);
 
         $this->view('teacher/announcements', [
-            'pageTitle'     => 'Announcements | ' . APP_NAME,
-            'headerTitle'   => 'Course & Campus Announcements',
-            'courses'       => $courses,
-            'announcements' => $announcements,
+            'pageTitle'      => 'Announcements | ' . APP_NAME,
+            'headerTitle'    => 'Reports & Announcements',
+            'headerSubtitle' => 'Publish course notices and student updates',
+            'courses'        => $courses,
+            'announcements'  => $announcements,
         ], 'dashboard');
     }
 
@@ -787,9 +805,10 @@ class TeacherController extends Controller
         $profile = $this->userModel->findWithProfile((int) Auth::id());
 
         $this->view('teacher/profile', [
-            'pageTitle'   => 'Profile Settings | ' . APP_NAME,
-            'headerTitle' => 'Teacher Profile Settings',
-            'profile'     => $profile,
+            'pageTitle'      => 'Profile | ' . APP_NAME,
+            'headerTitle'    => 'Profile',
+            'headerSubtitle' => 'Manage your faculty profile, photo, and password',
+            'profile'        => $profile,
         ], 'dashboard');
     }
 
@@ -821,12 +840,7 @@ class TeacherController extends Controller
         $currentUser = $this->userModel->findWithProfile($userId);
 
         if (isset($_FILES['avatar']) && (int) ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $upload = FileUpload::upload(
-                $_FILES['avatar'],
-                AVATAR_UPLOAD_PATH,
-                ALLOWED_IMAGE_EXTENSIONS,
-                MAX_AVATAR_SIZE
-            );
+            $upload = FileUpload::uploadProfileImage($_FILES['avatar']);
 
             if (!$upload['success']) {
                 Auth::setFlash('danger', $upload['error']);
@@ -834,7 +848,7 @@ class TeacherController extends Controller
             }
 
             if (!empty($currentUser['avatar_path'])) {
-                FileUpload::delete((string) $currentUser['avatar_path']);
+                FileUpload::deleteProfileImage((string) $currentUser['avatar_path']);
             }
 
             $this->userModel->updateAvatar($userId, $upload['file_path']);

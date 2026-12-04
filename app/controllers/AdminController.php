@@ -6,7 +6,7 @@ declare(strict_types=1);
  * STUDYBRIDGE - Administrator Module Controller
  * Provides full platform governance: analytics, users, students, teachers,
  * courses, categories, materials, assignments, enrollments, announcements,
- * reports, audit activity logs, and system settings.
+ * reports, audit activity logs, system settings, and admin profile.
  */
 class AdminController extends Controller
 {
@@ -38,16 +38,23 @@ class AdminController extends Controller
      */
     public function dashboard(): void
     {
+        $authUser = Auth::user();
+        $firstName = (string) ($authUser['first_name'] ?? 'Admin');
+
         $analytics = $this->adminModel->getDashboardAnalytics();
-        $recentLogs = $this->adminModel->getActivityLogs('', '', 8, 0);
+        $recentLogs = $this->adminModel->getActivityLogs('', '', 6, 0);
         $reportData = $this->adminModel->getReportsAnalytics();
+        $recentMaterials = $this->materialModel->getAllFiltered('', 5, 0);
 
         $this->view('admin/dashboard', [
-            'pageTitle'   => 'Admin Dashboard | ' . APP_NAME,
-            'headerTitle' => 'Administrator Dashboard',
-            'analytics'   => $analytics,
-            'recentLogs'  => $recentLogs,
-            'topCourses'  => array_slice($reportData['top_courses'], 0, 5),
+            'pageTitle'       => 'Admin Dashboard | ' . APP_NAME,
+            'headerTitle'     => 'Hello, ' . $firstName . '!',
+            'headerSubtitle'  => 'Platform governance, academic analytics, and recent system activity',
+            'analytics'       => $analytics,
+            'recentLogs'      => $recentLogs,
+            'categoryStats'   => array_slice($reportData['category_stats'], 0, 6),
+            'topCourses'      => array_slice($reportData['top_courses'], 0, 5),
+            'recentMaterials' => $recentMaterials,
         ], 'dashboard');
     }
 
@@ -73,13 +80,14 @@ class AdminController extends Controller
         $users = $this->adminModel->getUsers($role, $status, $search, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/users', [
-            'pageTitle'   => 'User Management | ' . APP_NAME,
-            'headerTitle' => 'User Management',
-            'users'       => $users,
-            'role'        => $role,
-            'status'      => $status,
-            'search'      => $search,
-            'pagination'  => $pagination,
+            'pageTitle'      => 'User Management | ' . APP_NAME,
+            'headerTitle'    => 'User Management',
+            'headerSubtitle' => 'Create, edit, activate, or deactivate platform accounts',
+            'users'          => $users,
+            'role'           => $role,
+            'status'         => $status,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -155,9 +163,10 @@ class AdminController extends Controller
         }
 
         $this->view('admin/user-edit', [
-            'pageTitle'   => 'Edit User | ' . APP_NAME,
-            'headerTitle' => 'Edit User Account',
-            'editUser'    => $user,
+            'pageTitle'      => 'Edit User | ' . APP_NAME,
+            'headerTitle'    => 'Edit User Account',
+            'headerSubtitle' => 'Modify account permissions, profile info, or password',
+            'editUser'       => $user,
         ], 'dashboard');
     }
 
@@ -271,7 +280,7 @@ class AdminController extends Controller
 
         try {
             if (!empty($user['avatar_path'])) {
-                FileUpload::delete((string) $user['avatar_path']);
+                FileUpload::deleteProfileImage((string) $user['avatar_path']);
             }
             $this->userModel->deleteById($id);
             $this->logActivity('admin_user_deleted', 'users', $id, 'Deleted user: ' . $user['email']);
@@ -297,12 +306,13 @@ class AdminController extends Controller
         $students = $this->adminModel->getUsers('student', $status, $search, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/students', [
-            'pageTitle'  => 'Student Management | ' . APP_NAME,
-            'headerTitle'=> 'Student Management',
-            'students'   => $students,
-            'status'     => $status,
-            'search'     => $search,
-            'pagination' => $pagination,
+            'pageTitle'      => 'Student Management | ' . APP_NAME,
+            'headerTitle'    => 'Student Management',
+            'headerSubtitle' => 'Review student accounts, course enrollments, and submissions',
+            'students'       => $students,
+            'status'         => $status,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -320,12 +330,13 @@ class AdminController extends Controller
         $teachers = $this->adminModel->getUsers('teacher', $status, $search, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/teachers', [
-            'pageTitle'  => 'Teacher Management | ' . APP_NAME,
-            'headerTitle'=> 'Teacher Management',
-            'teachers'   => $teachers,
-            'status'     => $status,
-            'search'     => $search,
-            'pagination' => $pagination,
+            'pageTitle'      => 'Teacher Management | ' . APP_NAME,
+            'headerTitle'    => 'Teacher Management',
+            'headerSubtitle' => 'Manage faculty accounts and published course counts',
+            'teachers'       => $teachers,
+            'status'         => $status,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -347,12 +358,13 @@ class AdminController extends Controller
         $courses = $this->courseModel->getAllForAdmin($search, $status, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/courses', [
-            'pageTitle'  => 'Course Management | ' . APP_NAME,
-            'headerTitle'=> 'Course Management',
-            'courses'    => $courses,
-            'search'     => $search,
-            'status'     => $status,
-            'pagination' => $pagination,
+            'pageTitle'      => 'Course Management | ' . APP_NAME,
+            'headerTitle'    => 'Course Management',
+            'headerSubtitle' => 'Moderate published courses, featured status, and enrollments',
+            'courses'        => $courses,
+            'search'         => $search,
+            'status'         => $status,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -424,6 +436,7 @@ class AdminController extends Controller
         $this->view('admin/categories', [
             'pageTitle'       => 'Category Management | ' . APP_NAME,
             'headerTitle'     => 'Category Management',
+            'headerSubtitle'  => 'Organize academic disciplines for course discovery',
             'categories'      => $categories,
             'editingCategory' => $editingCategory,
         ], 'dashboard');
@@ -507,11 +520,12 @@ class AdminController extends Controller
         $materials = $this->materialModel->getAllFiltered($search, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/materials', [
-            'pageTitle'  => 'Learning Materials | ' . APP_NAME,
-            'headerTitle'=> 'Learning Materials & File Monitoring',
-            'materials'  => $materials,
-            'search'     => $search,
-            'pagination' => $pagination,
+            'pageTitle'      => 'Learning Materials | ' . APP_NAME,
+            'headerTitle'    => 'Learning Materials',
+            'headerSubtitle' => 'Monitor uploaded files, formats, and downloads',
+            'materials'      => $materials,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -548,11 +562,12 @@ class AdminController extends Controller
         $assignments = $this->adminModel->getAllAssignments($search, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/assignments', [
-            'pageTitle'   => 'Assignment Management | ' . APP_NAME,
-            'headerTitle' => 'Platform Assignment Management',
-            'assignments' => $assignments,
-            'search'      => $search,
-            'pagination'  => $pagination,
+            'pageTitle'      => 'Assignment Management | ' . APP_NAME,
+            'headerTitle'    => 'Assignments',
+            'headerSubtitle' => 'Oversee deadlines and coursework across all courses',
+            'assignments'    => $assignments,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -592,12 +607,13 @@ class AdminController extends Controller
         $enrollments = $this->adminModel->getAllEnrollments($status, $search, $pagination['per_page'], $pagination['offset']);
 
         $this->view('admin/enrollments', [
-            'pageTitle'   => 'Enrollment Management | ' . APP_NAME,
-            'headerTitle' => 'Enrollment Management',
-            'enrollments' => $enrollments,
-            'status'      => $status,
-            'search'      => $search,
-            'pagination'  => $pagination,
+            'pageTitle'      => 'Enrollment Management | ' . APP_NAME,
+            'headerTitle'    => 'Enrollments',
+            'headerSubtitle' => 'Manage student course registrations and completion states',
+            'enrollments'    => $enrollments,
+            'status'         => $status,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -639,9 +655,10 @@ class AdminController extends Controller
         $announcements = $this->announcementModel->getAllWithDetails(30, 0);
 
         $this->view('admin/announcements', [
-            'pageTitle'     => 'Announcement Management | ' . APP_NAME,
-            'headerTitle'   => 'Announcement & Notification Management',
-            'announcements' => $announcements,
+            'pageTitle'      => 'Announcement Management | ' . APP_NAME,
+            'headerTitle'    => 'Notifications & Announcements',
+            'headerSubtitle' => 'Publish platform notices and broadcast alerts to users',
+            'announcements'  => $announcements,
         ], 'dashboard');
     }
 
@@ -720,10 +737,11 @@ class AdminController extends Controller
         $reportData = $this->adminModel->getReportsAnalytics();
 
         $this->view('admin/reports', [
-            'pageTitle'   => 'Reports & Analytics | ' . APP_NAME,
-            'headerTitle' => 'Platform Reports & Analytics',
-            'analytics'   => $analytics,
-            'reportData'  => $reportData,
+            'pageTitle'      => 'Reports & Analytics | ' . APP_NAME,
+            'headerTitle'    => 'Analytics & Reports',
+            'headerSubtitle' => 'Real-time enrollment, coursework, and resource engagement data',
+            'analytics'      => $analytics,
+            'reportData'     => $reportData,
         ], 'dashboard');
     }
 
@@ -778,13 +796,14 @@ class AdminController extends Controller
         $actions = $this->adminModel->getDistinctLogActions();
 
         $this->view('admin/logs', [
-            'pageTitle'  => 'Activity Logs | ' . APP_NAME,
-            'headerTitle'=> 'System Activity Logs',
-            'logs'       => $logs,
-            'actions'    => $actions,
-            'action'     => $action,
-            'search'     => $search,
-            'pagination' => $pagination,
+            'pageTitle'      => 'Activity Logs | ' . APP_NAME,
+            'headerTitle'    => 'Activity Logs',
+            'headerSubtitle' => 'Security and system audit trail',
+            'logs'           => $logs,
+            'actions'        => $actions,
+            'action'         => $action,
+            'search'         => $search,
+            'pagination'     => $pagination,
         ], 'dashboard');
     }
 
@@ -796,9 +815,10 @@ class AdminController extends Controller
         $settings = $this->adminModel->getAllSettings();
 
         $this->view('admin/settings', [
-            'pageTitle'   => 'System Settings | ' . APP_NAME,
-            'headerTitle' => 'Platform System Settings',
-            'settings'    => $settings,
+            'pageTitle'      => 'System Settings | ' . APP_NAME,
+            'headerTitle'    => 'System Settings',
+            'headerSubtitle' => 'Configure platform options and registration controls',
+            'settings'       => $settings,
         ], 'dashboard');
     }
 
@@ -826,5 +846,110 @@ class AdminController extends Controller
         $this->logActivity('admin_settings_updated', 'system_settings', null, 'Updated platform system settings.');
         Auth::setFlash('success', 'System settings saved successfully.');
         $this->redirect('/admin/settings');
+    }
+
+    /**
+     * Administrator Profile Settings Page (GET /admin/profile)
+     */
+    public function profile(): void
+    {
+        $profile = $this->userModel->findWithProfile((int) Auth::id());
+
+        $this->view('admin/profile', [
+            'pageTitle'      => 'Profile | ' . APP_NAME,
+            'headerTitle'    => 'Profile',
+            'headerSubtitle' => 'Manage your administrator profile and picture',
+            'profile'        => $profile,
+        ], 'dashboard');
+    }
+
+    /**
+     * Update Administrator Profile & Profile Picture (POST /admin/profile)
+     */
+    public function updateProfile(): void
+    {
+        $this->requireCsrf();
+        $userId = (int) Auth::id();
+
+        $firstName = (string) $this->post('first_name', '');
+        $lastName = (string) $this->post('last_name', '');
+        $employeeId = (string) $this->post('student_or_employee_id', '');
+        $department = (string) $this->post('department', '');
+        $phone = (string) $this->post('phone', '');
+        $bio = (string) $this->post('bio', '');
+
+        if (mb_strlen($firstName) < 2 || mb_strlen($lastName) < 2) {
+            Auth::setFlash('danger', 'First name and last name must each be at least 2 characters.');
+            $this->redirect('/admin/profile');
+        }
+
+        if ($employeeId !== '' && $this->userModel->idNumberExists($employeeId, $userId)) {
+            Auth::setFlash('danger', 'That Employee ID number is already assigned to another user.');
+            $this->redirect('/admin/profile');
+        }
+
+        $currentUser = $this->userModel->findWithProfile($userId);
+
+        if (isset($_FILES['avatar']) && (int) ($_FILES['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $upload = FileUpload::uploadProfileImage($_FILES['avatar']);
+
+            if (!$upload['success']) {
+                Auth::setFlash('danger', $upload['error']);
+                $this->redirect('/admin/profile');
+            }
+
+            if (!empty($currentUser['avatar_path'])) {
+                FileUpload::deleteProfileImage((string) $currentUser['avatar_path']);
+            }
+
+            $this->userModel->updateAvatar($userId, $upload['file_path']);
+        }
+
+        $this->userModel->updateProfile($userId, [
+            'first_name'             => $firstName,
+            'last_name'              => $lastName,
+            'student_or_employee_id' => $employeeId,
+            'department'             => $department,
+            'phone'                  => $phone,
+            'bio'                    => $bio,
+        ]);
+
+        $updated = $this->userModel->findWithProfile($userId);
+        if ($updated !== null) {
+            Auth::refreshUser($updated);
+        }
+
+        $this->logActivity('profile_updated', 'user_profiles', $userId, 'Administrator updated profile.');
+        Auth::setFlash('success', 'Administrator profile updated successfully.');
+        $this->redirect('/admin/profile');
+    }
+
+    /**
+     * Update Administrator Account Password (POST /admin/profile/password)
+     */
+    public function updatePassword(): void
+    {
+        $this->requireCsrf();
+        $userId = (int) Auth::id();
+
+        $currentPassword = $this->rawPost('current_password');
+        $newPassword = $this->rawPost('new_password');
+        $confirmPassword = $this->rawPost('confirm_password');
+
+        $userRow = $this->userModel->find($userId);
+        if ($userRow === null || !password_verify($currentPassword, (string) $userRow['password_hash'])) {
+            Auth::setFlash('danger', 'Current password is incorrect.');
+            $this->redirect('/admin/profile');
+        }
+
+        if (strlen($newPassword) < 8 || $newPassword !== $confirmPassword) {
+            Auth::setFlash('danger', 'New password must be at least 8 characters and match confirmation.');
+            $this->redirect('/admin/profile');
+        }
+
+        $this->userModel->updatePassword($userId, $newPassword);
+        $this->logActivity('password_changed', 'users', $userId, 'Administrator changed account password.');
+        Auth::setFlash('success', 'Your password has been updated.');
+        $this->redirect('/admin/profile');
     }
 }

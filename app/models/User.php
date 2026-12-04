@@ -199,12 +199,12 @@ class User extends Model
      */
     public function updateAvatar(int $userId, ?string $avatarPath): bool
     {
-        $this->db->execute(
+        $affected = $this->db->execute(
             'UPDATE user_profiles SET avatar_path = :avatar_path WHERE user_id = :user_id',
             ['avatar_path' => $avatarPath, 'user_id' => $userId]
         );
 
-        return true;
+        return $affected >= 0;
     }
 
     /**
