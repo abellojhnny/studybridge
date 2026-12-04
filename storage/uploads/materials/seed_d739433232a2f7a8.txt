@@ -1,0 +1,8 @@
+STUDYBRIDGE - CS301 STUDY GUIDE
+==============================
+
+Topic: Custom PHP 8.2+ MVC Architecture
+1. Front Controller: public/index.php
+2. Router: app/core/Router.php
+3. PDO Database Wrapper: app/core/Database.php
+4. Output Escaping: Use e() in all views to prevent XSS.

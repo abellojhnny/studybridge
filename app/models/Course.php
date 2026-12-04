@@ -297,4 +297,256 @@ class Course extends Model
 
         return $this->db->fetch($sql . ' LIMIT 1', $params) !== null;
     }
+
+    // -------------------------------------------------------------------------
+    // Teacher & Admin Course Management Methods
+    // -------------------------------------------------------------------------
+
+    /**
+     * Get all courses owned by a specific teacher with counts.
+     */
+    public function getByTeacher(int $teacherId): array
+    {
+        $sql = 'SELECT c.*, cat.name AS category_name,
+                       (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lessons_count,
+                       (SELECT COUNT(*) FROM learning_materials lm WHERE lm.course_id = c.id) AS materials_count,
+                       (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) AS assignments_count,
+                       (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id AND ce.status != \'dropped\') AS students_count
+                FROM courses c
+                INNER JOIN course_categories cat ON cat.id = c.category_id
+                WHERE c.teacher_id = :teacher_id
+                ORDER BY c.created_at DESC';
+
+        return $this->db->fetchAll($sql, ['teacher_id' => $teacherId]);
+    }
+
+    /**
+     * Find a course verifying it is owned by the given teacher.
+     */
+    public function findOwnedByTeacher(int $courseId, int $teacherId): ?array
+    {
+        return $this->db->fetch(
+            'SELECT * FROM courses WHERE id = :id AND teacher_id = :teacher_id LIMIT 1',
+            ['id' => $courseId, 'teacher_id' => $teacherId]
+        );
+    }
+
+    /**
+     * Create a new course record.
+     */
+    public function createCourse(array $data): int
+    {
+        $title = trim((string) $data['title']);
+        $slug = $this->generateUniqueSlug($title);
+
+        $this->db->execute(
+            'INSERT INTO courses
+             (category_id, teacher_id, course_code, title, slug, short_description, description, status, is_featured)
+             VALUES (:category_id, :teacher_id, :course_code, :title, :slug, :short_description, :description, :status, :is_featured)',
+            [
+                'category_id'       => (int) $data['category_id'],
+                'teacher_id'        => (int) $data['teacher_id'],
+                'course_code'       => strtoupper(trim((string) $data['course_code'])),
+                'title'             => $title,
+                'slug'              => $slug,
+                'short_description' => trim((string) $data['short_description']),
+                'description'       => trim((string) $data['description']),
+                'status'            => $data['status'] ?? 'draft',
+                'is_featured'       => !empty($data['is_featured']) ? 1 : 0,
+            ]
+        );
+
+        return (int) $this->db->lastInsertId();
+    }
+
+    /**
+     * Update an existing course record.
+     */
+    public function updateCourse(int $courseId, array $data): bool
+    {
+        $title = trim((string) $data['title']);
+        $slug = $this->generateUniqueSlug($title, $courseId);
+
+        $sql = 'UPDATE courses
+                SET category_id = :category_id,
+                    course_code = :course_code,
+                    title = :title,
+                    slug = :slug,
+                    short_description = :short_description,
+                    description = :description,
+                    status = :status,
+                    is_featured = :is_featured';
+
+        $params = [
+            'category_id'       => (int) $data['category_id'],
+            'course_code'       => strtoupper(trim((string) $data['course_code'])),
+            'title'             => $title,
+            'slug'              => $slug,
+            'short_description' => trim((string) $data['short_description']),
+            'description'       => trim((string) $data['description']),
+            'status'            => $data['status'] ?? 'draft',
+            'is_featured'       => !empty($data['is_featured']) ? 1 : 0,
+            'id'                => $courseId,
+        ];
+
+        if (!empty($data['teacher_id'])) {
+            $sql .= ', teacher_id = :teacher_id';
+            $params['teacher_id'] = (int) $data['teacher_id'];
+        }
+
+        $sql .= ' WHERE id = :id';
+        $this->db->execute($sql, $params);
+        return true;
+    }
+
+    /**
+     * Get dashboard statistics for a teacher.
+     */
+    public function getTeacherOverviewStats(int $teacherId): array
+    {
+        $coursesRow = $this->db->fetch(
+            'SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN status = \'published\' THEN 1 ELSE 0 END) AS published
+             FROM courses
+             WHERE teacher_id = :teacher_id',
+            ['teacher_id' => $teacherId]
+        );
+
+        $studentsRow = $this->db->fetch(
+            'SELECT COUNT(DISTINCT ce.student_id) AS total
+             FROM course_enrollments ce
+             INNER JOIN courses c ON c.id = ce.course_id
+             WHERE c.teacher_id = :teacher_id AND ce.status != \'dropped\'',
+            ['teacher_id' => $teacherId]
+        );
+
+        $materialsRow = $this->db->fetch(
+            'SELECT COUNT(*) AS total
+             FROM learning_materials lm
+             INNER JOIN courses c ON c.id = lm.course_id
+             WHERE c.teacher_id = :teacher_id',
+            ['teacher_id' => $teacherId]
+        );
+
+        $pendingSubsRow = $this->db->fetch(
+            'SELECT COUNT(*) AS total
+             FROM assignment_submissions sub
+             INNER JOIN assignments a ON a.id = sub.assignment_id
+             INNER JOIN courses c ON c.id = a.course_id
+             LEFT JOIN grades g ON g.submission_id = sub.id
+             WHERE c.teacher_id = :teacher_id AND g.id IS NULL',
+            ['teacher_id' => $teacherId]
+        );
+
+        return [
+            'total_courses'       => (int) ($coursesRow['total'] ?? 0),
+            'published_courses'   => (int) ($coursesRow['published'] ?? 0),
+            'enrolled_students'   => (int) ($studentsRow['total'] ?? 0),
+            'total_materials'     => (int) ($materialsRow['total'] ?? 0),
+            'pending_submissions' => (int) ($pendingSubsRow['total'] ?? 0),
+        ];
+    }
+
+    /**
+     * Get enrolled students and their progress/average grade across a teacher's courses.
+     */
+    public function getEnrolledStudentsForTeacher(int $teacherId, int $courseId = 0): array
+    {
+        $sql = 'SELECT ce.id AS enrollment_id, ce.status AS enrollment_status,
+                       ce.progress_percent, ce.enrolled_at,
+                       c.id AS course_id, c.course_code, c.title AS course_title,
+                       u.id AS student_id, u.email AS student_email,
+                       up.first_name, up.last_name, up.student_or_employee_id, up.department,
+                       (SELECT COALESCE(AVG((g.score / NULLIF(a.max_score, 0)) * 100), 0)
+                        FROM grades g
+                        INNER JOIN assignment_submissions sub ON sub.id = g.submission_id
+                        INNER JOIN assignments a ON a.id = sub.assignment_id
+                        WHERE sub.student_id = u.id AND a.course_id = c.id) AS course_avg_grade
+                FROM course_enrollments ce
+                INNER JOIN courses c ON c.id = ce.course_id
+                INNER JOIN users u ON u.id = ce.student_id
+                LEFT JOIN user_profiles up ON up.user_id = u.id
+                WHERE c.teacher_id = :teacher_id AND ce.status != \'dropped\'';
+
+        $params = ['teacher_id' => $teacherId];
+
+        if ($courseId > 0) {
+            $sql .= ' AND c.id = :course_id';
+            $params['course_id'] = $courseId;
+        }
+
+        $sql .= ' ORDER BY c.course_code ASC, up.last_name ASC, up.first_name ASC';
+
+        return $this->db->fetchAll($sql, $params);
+    }
+
+    /**
+     * Count courses across platform (for Admin management).
+     */
+    public function countAllForAdmin(string $search = '', string $status = ''): int
+    {
+        $sql = 'SELECT COUNT(*) AS total FROM courses c WHERE 1=1';
+        $params = [];
+
+        if ($status !== '') {
+            $sql .= ' AND c.status = :status';
+            $params['status'] = $status;
+        }
+
+        if (trim($search) !== '') {
+            $sql .= ' AND (c.title LIKE :q1 OR c.course_code LIKE :q2)';
+            $term = '%' . trim($search) . '%';
+            $params['q1'] = $term;
+            $params['q2'] = $term;
+        }
+
+        $row = $this->db->fetch($sql, $params);
+        return (int) ($row['total'] ?? 0);
+    }
+
+    /**
+     * Get paginated courses across platform (for Admin management).
+     */
+    public function getAllForAdmin(
+        string $search = '',
+        string $status = '',
+        int $limit = 15,
+        int $offset = 0
+    ): array {
+        $sql = 'SELECT c.*, cat.name AS category_name,
+                       up.first_name AS teacher_first_name, up.last_name AS teacher_last_name,
+                       (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id AND ce.status != \'dropped\') AS students_count,
+                       (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lessons_count
+                FROM courses c
+                INNER JOIN course_categories cat ON cat.id = c.category_id
+                INNER JOIN users u ON u.id = c.teacher_id
+                LEFT JOIN user_profiles up ON up.user_id = u.id
+                WHERE 1=1';
+
+        $params = [];
+
+        if ($status !== '') {
+            $sql .= ' AND c.status = :status';
+            $params['status'] = $status;
+        }
+
+        if (trim($search) !== '') {
+            $sql .= ' AND (c.title LIKE :q1 OR c.course_code LIKE :q2)';
+            $term = '%' . trim($search) . '%';
+            $params['q1'] = $term;
+            $params['q2'] = $term;
+        }
+
+        $sql .= ' ORDER BY c.created_at DESC LIMIT :limit OFFSET :offset';
+
+        $stmt = $this->db->getConnection()->prepare($sql);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue(':' . $key, $value, PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':limit', max(1, $limit), PDO::PARAM_INT);
+        $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
 }

@@ -183,5 +183,66 @@ class App
         $this->router->post('/student/profile', [StudentController::class, 'updateProfile']);
         $this->router->get('/student/settings', [StudentController::class, 'settings']);
         $this->router->post('/student/settings/password', [StudentController::class, 'updatePassword']);
+
+        // Teacher Module Routes
+        $this->router->get('/teacher/dashboard', [TeacherController::class, 'dashboard']);
+        $this->router->get('/teacher/courses', [TeacherController::class, 'courses']);
+        $this->router->get('/teacher/courses/create', [TeacherController::class, 'showCreateCourse']);
+        $this->router->post('/teacher/courses/create', [TeacherController::class, 'createCourse']);
+        $this->router->get('/teacher/courses/{id}/edit', [TeacherController::class, 'showEditCourse']);
+        $this->router->post('/teacher/courses/{id}/edit', [TeacherController::class, 'updateCourse']);
+        $this->router->post('/teacher/courses/{id}/delete', [TeacherController::class, 'deleteCourse']);
+        $this->router->get('/teacher/lessons', [TeacherController::class, 'lessons']);
+        $this->router->post('/teacher/lessons', [TeacherController::class, 'saveLesson']);
+        $this->router->post('/teacher/lessons/{id}/delete', [TeacherController::class, 'deleteLesson']);
+        $this->router->get('/teacher/materials', [TeacherController::class, 'materials']);
+        $this->router->post('/teacher/materials', [TeacherController::class, 'uploadMaterial']);
+        $this->router->post('/teacher/materials/{id}/delete', [TeacherController::class, 'deleteMaterial']);
+        $this->router->get('/teacher/assignments', [TeacherController::class, 'assignments']);
+        $this->router->post('/teacher/assignments', [TeacherController::class, 'saveAssignment']);
+        $this->router->post('/teacher/assignments/{id}/delete', [TeacherController::class, 'deleteAssignment']);
+        $this->router->get('/teacher/submissions', [TeacherController::class, 'submissions']);
+        $this->router->get('/teacher/submissions/{id}/grade', [TeacherController::class, 'showGradeSubmission']);
+        $this->router->post('/teacher/submissions/{id}/grade', [TeacherController::class, 'gradeSubmission']);
+        $this->router->get('/teacher/students', [TeacherController::class, 'students']);
+        $this->router->get('/teacher/grades', [TeacherController::class, 'grades']);
+        $this->router->get('/teacher/announcements', [TeacherController::class, 'announcements']);
+        $this->router->post('/teacher/announcements', [TeacherController::class, 'createAnnouncement']);
+        $this->router->post('/teacher/announcements/{id}/delete', [TeacherController::class, 'deleteAnnouncement']);
+        $this->router->get('/teacher/profile', [TeacherController::class, 'profile']);
+        $this->router->post('/teacher/profile', [TeacherController::class, 'updateProfile']);
+        $this->router->post('/teacher/profile/password', [TeacherController::class, 'updatePassword']);
+
+        // Administrator Module Routes
+        $this->router->get('/admin/dashboard', [AdminController::class, 'dashboard']);
+        $this->router->get('/admin/users', [AdminController::class, 'users']);
+        $this->router->post('/admin/users/create', [AdminController::class, 'createUser']);
+        $this->router->get('/admin/users/{id}/edit', [AdminController::class, 'showEditUser']);
+        $this->router->post('/admin/users/{id}/edit', [AdminController::class, 'updateUser']);
+        $this->router->post('/admin/users/{id}/status', [AdminController::class, 'toggleUserStatus']);
+        $this->router->post('/admin/users/{id}/delete', [AdminController::class, 'deleteUser']);
+        $this->router->get('/admin/students', [AdminController::class, 'students']);
+        $this->router->get('/admin/teachers', [AdminController::class, 'teachers']);
+        $this->router->get('/admin/courses', [AdminController::class, 'courses']);
+        $this->router->post('/admin/courses/{id}/status', [AdminController::class, 'updateCourseStatus']);
+        $this->router->post('/admin/courses/{id}/delete', [AdminController::class, 'deleteCourse']);
+        $this->router->get('/admin/categories', [AdminController::class, 'categories']);
+        $this->router->post('/admin/categories', [AdminController::class, 'saveCategory']);
+        $this->router->post('/admin/categories/{id}/delete', [AdminController::class, 'deleteCategory']);
+        $this->router->get('/admin/materials', [AdminController::class, 'materials']);
+        $this->router->post('/admin/materials/{id}/delete', [AdminController::class, 'deleteMaterial']);
+        $this->router->get('/admin/assignments', [AdminController::class, 'assignments']);
+        $this->router->post('/admin/assignments/{id}/delete', [AdminController::class, 'deleteAssignment']);
+        $this->router->get('/admin/enrollments', [AdminController::class, 'enrollments']);
+        $this->router->post('/admin/enrollments/{id}/status', [AdminController::class, 'updateEnrollmentStatus']);
+        $this->router->post('/admin/enrollments/{id}/delete', [AdminController::class, 'deleteEnrollment']);
+        $this->router->get('/admin/announcements', [AdminController::class, 'announcements']);
+        $this->router->post('/admin/announcements', [AdminController::class, 'createAnnouncement']);
+        $this->router->post('/admin/announcements/{id}/delete', [AdminController::class, 'deleteAnnouncement']);
+        $this->router->get('/admin/reports', [AdminController::class, 'reports']);
+        $this->router->get('/admin/reports/export', [AdminController::class, 'exportReportCsv']);
+        $this->router->get('/admin/logs', [AdminController::class, 'logs']);
+        $this->router->get('/admin/settings', [AdminController::class, 'settings']);
+        $this->router->post('/admin/settings', [AdminController::class, 'updateSettings']);
     }
 }
