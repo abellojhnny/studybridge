@@ -156,5 +156,32 @@ class App
         $this->router->get('/reset-password/{token}', [AuthController::class, 'showResetPassword']);
         $this->router->post('/reset-password', [AuthController::class, 'resetPassword']);
         $this->router->post('/logout', [AuthController::class, 'logout']);
+
+        // Protected File Downloads & Authenticated Media
+        $this->router->get('/materials/{id}/download', [StudentController::class, 'downloadMaterial']);
+        $this->router->get('/submissions/{id}/download', [StudentController::class, 'downloadSubmission']);
+        $this->router->get('/media/avatar/{userId}', [StudentController::class, 'serveAvatar']);
+
+        // Student Module Routes
+        $this->router->get('/student/dashboard', [StudentController::class, 'dashboard']);
+        $this->router->get('/student/courses', [StudentController::class, 'courses']);
+        $this->router->get('/student/courses/{id}', [StudentController::class, 'courseWorkspace']);
+        $this->router->post('/student/courses/{id}/lessons/{lessonId}/toggle', [StudentController::class, 'toggleLesson']);
+        $this->router->get('/student/browse', [StudentController::class, 'browse']);
+        $this->router->post('/student/enroll', [StudentController::class, 'enroll']);
+        $this->router->post('/student/courses/{id}/drop', [StudentController::class, 'dropCourse']);
+        $this->router->get('/student/materials', [StudentController::class, 'materials']);
+        $this->router->get('/student/assignments', [StudentController::class, 'assignments']);
+        $this->router->get('/student/assignments/{id}/submit', [StudentController::class, 'showSubmitAssignment']);
+        $this->router->post('/student/assignments/{id}/submit', [StudentController::class, 'submitAssignment']);
+        $this->router->get('/student/submissions', [StudentController::class, 'submissions']);
+        $this->router->get('/student/grades', [StudentController::class, 'grades']);
+        $this->router->get('/student/notifications', [StudentController::class, 'notifications']);
+        $this->router->post('/student/notifications/{id}/read', [StudentController::class, 'markNotificationRead']);
+        $this->router->post('/student/notifications/read-all', [StudentController::class, 'markAllNotificationsRead']);
+        $this->router->get('/student/profile', [StudentController::class, 'profile']);
+        $this->router->post('/student/profile', [StudentController::class, 'updateProfile']);
+        $this->router->get('/student/settings', [StudentController::class, 'settings']);
+        $this->router->post('/student/settings/password', [StudentController::class, 'updatePassword']);
     }
 }
