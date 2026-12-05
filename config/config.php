@@ -58,6 +58,7 @@ define('COURSE_THUMB_UPLOAD_PATH', UPLOAD_PATH . DIRECTORY_SEPARATOR . 'courses'
 
 // Public profile picture upload folder (public/uploads/profiles/)
 define('PROFILE_UPLOAD_PATH', PUBLIC_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'profiles');
+define('COURSE_COVER_UPLOAD_PATH', PUBLIC_PATH . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'course-covers');
 
 // -----------------------------------------------------------------------------
 // Database Configuration (MySQL / MariaDB via PDO)
@@ -83,6 +84,7 @@ define('PASSWORD_RESET_EXPIRY_MINUTES', 60);
 define('MAX_MATERIAL_SIZE', 10 * 1024 * 1024);   // 10 MB
 define('MAX_SUBMISSION_SIZE', 10 * 1024 * 1024); // 10 MB
 define('MAX_AVATAR_SIZE', 2 * 1024 * 1024);      // 2 MB
+define('MAX_COURSE_COVER_SIZE', 5 * 1024 * 1024); // 5 MB
 
 define('ALLOWED_MATERIAL_EXTENSIONS', [
     'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'zip'

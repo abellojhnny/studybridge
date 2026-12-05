@@ -1,5 +1,5 @@
 <!-- Course Header -->
-<section class="bg-navy text-white py-5">
+<section class="bg-navy text-white py-5" style="background-image: linear-gradient(90deg, rgba(20,35,52,.94), rgba(20,35,52,.68)), url('<?= e(CourseCover::imageUrl($course)) ?>'); background-size: cover; background-position: center;">
     <div class="container">
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb mb-0 small">

@@ -118,6 +118,50 @@ class FileUpload
         ];
     }
 
+    /** Validate and store a public course cover image. */
+    public static function uploadCourseCover(array $file): array
+    {
+        $validation = self::validateUploadPayload($file, ['jpg', 'jpeg', 'png', 'webp'], MAX_COURSE_COVER_SIZE);
+        if (!$validation['success']) return $validation;
+
+        $imageInfo = @getimagesize((string) ($file['tmp_name'] ?? ''));
+        if ($imageInfo === false || !in_array($imageInfo['mime'] ?? '', ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return ['success' => false, 'error' => 'The uploaded file is not a valid JPG, PNG, or WebP image.'];
+        }
+
+        if (!self::ensureDirectory(COURSE_COVER_UPLOAD_PATH)) {
+            return ['success' => false, 'error' => 'The course cover upload folder could not be created or is not writable.'];
+        }
+
+        $extension = $validation['extension'];
+        $storedName = 'course_' . bin2hex(random_bytes(16)) . '.' . $extension;
+        $targetPath = COURSE_COVER_UPLOAD_PATH . DIRECTORY_SEPARATOR . $storedName;
+        if (!move_uploaded_file((string) $file['tmp_name'], $targetPath)) {
+            return ['success' => false, 'error' => 'Failed to save the course cover image.'];
+        }
+
+        return [
+            'success' => true,
+            'file_path' => 'uploads/course-covers/' . $storedName,
+            'stored_name' => $storedName,
+            'extension' => $extension,
+            'mime_type' => $validation['mime_type'],
+            'file_size' => $validation['file_size'],
+        ];
+    }
+
+    /** Remove a course cover previously stored in the public cover folder. */
+    public static function deleteCourseCover(?string $relativePath): void
+    {
+        if ($relativePath === null || !str_starts_with($relativePath, 'uploads/course-covers/')) return;
+        $base = realpath(COURSE_COVER_UPLOAD_PATH);
+        if ($base === false) return;
+        $candidate = realpath($base . DIRECTORY_SEPARATOR . basename($relativePath));
+        if ($candidate !== false && str_starts_with($candidate, $base . DIRECTORY_SEPARATOR) && is_file($candidate)) {
+            @unlink($candidate);
+        }
+    }
+
     /**
      * Safely remove an old profile picture from public/uploads/profiles/ (or legacy storage/uploads/avatars/).
      */

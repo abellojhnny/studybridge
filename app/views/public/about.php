@@ -3,10 +3,10 @@
     <div class="container">
         <div class="row align-items-center g-4">
             <div class="col-lg-8">
-                <span class="sb-hero-badge"><i class="bi bi-building-check"></i> About <?= e(APP_NAME) ?></span>
+                <span class="sb-hero-badge"><i class="bi bi-building-check"></i> About <?= e($siteName) ?></span>
                 <h1 class="text-white fw-bold mb-3">Empowering Academic Collaboration &amp; Structured Learning</h1>
                 <p class="text-light opacity-75 mb-0">
-                    <?= e(APP_NAME) ?> is a centralized academic learning and resource management platform designed to bridge students, educators, and academic administrators in one cohesive digital workspace.
+                    <?= e($siteName) ?> is a centralized academic learning and resource management platform designed to bridge students, educators, and academic administrators in one cohesive digital workspace.
                 </p>
             </div>
             <div class="col-lg-4 text-lg-end">
@@ -93,7 +93,7 @@
                 <div class="col-lg-5">
                     <h2 class="h4 text-white mb-2">Platform Overview</h2>
                     <p class="text-light opacity-75 small mb-0">
-                        Live metrics recorded directly from the <?= e(APP_NAME) ?> academic database.
+                        Live metrics recorded directly from the <?= e($siteName) ?> academic database.
                     </p>
                 </div>
                 <div class="col-lg-7">

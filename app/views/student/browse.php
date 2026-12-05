@@ -38,11 +38,7 @@
             <div class="col-md-6 col-xl-4">
                 <div class="sb-card sb-card-hover h-100 d-flex flex-column">
                     <div class="sb-course-thumb">
-                        <?php if (!empty($course['thumbnail_path'])): ?>
-                            <img src="<?= e($course['thumbnail_path']) ?>" alt="<?= e($course['title']) ?>">
-                        <?php else: ?>
-                            <i class="bi bi-book-half fs-1"></i>
-                        <?php endif; ?>
+                        <img src="<?= e(CourseCover::imageUrl($course)) ?>" alt="<?= e($course['title']) ?>">
                         <span class="sb-course-code"><?= e($course['course_code']) ?></span>
                     </div>
 

@@ -3,6 +3,7 @@
  */
 document.addEventListener('DOMContentLoaded', () => {
     initDashboardSidebar();
+    initCollapsedSidebarLabels();
     initThemeToggle();
     initPasswordToggles();
     initVisitorDownloadPrompts();
@@ -10,9 +11,128 @@ document.addEventListener('DOMContentLoaded', () => {
     initFileUploadPreviews();
     initProfileAvatarPicker();
     initDashboardCharts();
+    initCourseCoverEditor();
+    initHelpChatbot();
     initButtonLoadingStates();
     initAutoDismissAlerts();
 });
+
+function initHelpChatbot() {
+    const widget = document.querySelector('.sb-help-widget');
+    if (!widget) return;
+
+    const panel = widget.querySelector('#sbHelpPanel');
+    const toggle = widget.querySelector('#sbHelpToggle');
+    const close = widget.querySelector('#sbHelpClose');
+    const form = widget.querySelector('#sbHelpForm');
+    const input = widget.querySelector('#sbHelpInput');
+    const messages = widget.querySelector('#sbHelpMessages');
+    const sendButton = form?.querySelector('button[type="submit"]');
+    if (!panel || !toggle || !close || !form || !input || !messages || !sendButton) return;
+
+    const setOpen = (open) => {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'Close help chat' : 'Open help chat');
+        if (open) input.focus();
+        else toggle.focus();
+    };
+
+    const addMessage = (text, fromUser = false) => {
+        const message = document.createElement('div');
+        message.textContent = text;
+        if (fromUser) {
+            message.className = 'sb-help-message sb-help-message-user';
+            messages.appendChild(message);
+        } else {
+            const row = document.createElement('div');
+            row.className = 'sb-help-row sb-help-row-bot';
+            const avatar = document.createElement('span');
+            avatar.className = 'sb-help-message-avatar';
+            const image = document.createElement('img');
+            image.src = widget.dataset.avatar;
+            image.alt = '';
+            avatar.appendChild(image);
+            message.className = 'sb-help-message sb-help-message-bot';
+            row.append(avatar, message);
+            messages.appendChild(row);
+        }
+        messages.scrollTop = messages.scrollHeight;
+    };
+
+    const addTyping = () => {
+        const row = document.createElement('div');
+        row.className = 'sb-help-row sb-help-row-bot';
+        row.setAttribute('aria-label', 'Assistant is typing');
+        const avatar = document.createElement('span');
+        avatar.className = 'sb-help-message-avatar';
+        const image = document.createElement('img');
+        image.src = widget.dataset.avatar;
+        image.alt = '';
+        avatar.appendChild(image);
+        const bubble = document.createElement('div');
+        bubble.className = 'sb-help-message sb-help-message-bot sb-help-typing';
+        bubble.setAttribute('role', 'status');
+        const hiddenLabel = document.createElement('span');
+        hiddenLabel.className = 'visually-hidden';
+        hiddenLabel.textContent = 'Assistant is typing';
+        bubble.appendChild(hiddenLabel);
+        for (let i = 0; i < 3; i++) bubble.appendChild(document.createElement('span'));
+        row.append(avatar, bubble);
+        messages.appendChild(row);
+        messages.scrollTop = messages.scrollHeight;
+        return row;
+    };
+
+    const send = async (text) => {
+        const question = text.trim();
+        if (!question || sendButton.disabled) return;
+        addMessage(question, true);
+        input.value = '';
+        sendButton.disabled = true;
+        const typing = addTyping();
+        const typingStartedAt = performance.now();
+        const holdTypingForTwoSeconds = async () => {
+            const remaining = 2000 - (performance.now() - typingStartedAt);
+            if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
+        };
+        const token = form.querySelector('input[type="hidden"]');
+        try {
+            const body = new URLSearchParams({ message: question });
+            if (token) body.set(token.name, token.value);
+            const response = await fetch(widget.dataset.endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
+                body,
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || 'I could not answer just now. Please try again.');
+            await holdTypingForTwoSeconds();
+            typing.remove();
+            addMessage(payload.reply || 'I could not find an answer. Try asking about courses, accounts, or assignments.');
+        } catch (error) {
+            await holdTypingForTwoSeconds();
+            typing.remove();
+            addMessage(error.message || 'Connection problem. Please try again.');
+        } finally {
+            sendButton.disabled = false;
+            input.focus();
+        }
+    };
+
+    toggle.addEventListener('click', () => setOpen(panel.hidden));
+    close.addEventListener('click', () => setOpen(false));
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        send(input.value);
+    });
+    widget.querySelectorAll('.sb-help-quick-questions button').forEach((chip) => {
+        chip.addEventListener('click', () => send(chip.textContent || ''));
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !panel.hidden) setOpen(false);
+    });
+}
 
 /**
  * Persist the selected dashboard color theme and animate the icon transition.
@@ -69,6 +189,139 @@ function initThemeToggle() {
             toggle.classList.remove('is-animating');
         }, 620);
     });
+}
+
+function initCourseCoverEditor() {
+    const input = document.getElementById('courseCoverUpload');
+    const preview = document.getElementById('courseCoverPreview');
+    const error = document.getElementById('courseCoverError');
+    if (!input || !preview) return;
+
+    const showError = (message = '') => {
+        if (!error) return;
+        error.textContent = message;
+        error.classList.toggle('d-none', !message);
+    };
+    let objectUrl = null;
+
+    const editor = input.closest('[data-dynamic-course-gallery="1"]');
+    if (editor) {
+        const refreshGallery = () => {
+            const code = document.getElementById('courseCode')?.value.trim() || 'COURSE';
+            const title = document.getElementById('courseTitle')?.value.trim() || 'Course cover';
+            const categorySelect = document.getElementById('courseCategory');
+            const category = categorySelect?.selectedOptions[0]?.textContent.trim() || 'Learning';
+            const xml = (value) => value.replace(/[<>&'\"]/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[char]);
+            const subject = `${category} ${title}`.toLowerCase();
+            const palettes = [['#183D72', '#2D68B8', '#75C7D9'], ['#234B3C', '#42846A', '#B7D7A8'], ['#56356F', '#8A5AA5', '#E1B7D6'], ['#8B4A2F', '#C77B43', '#F1C46D'], ['#214F5B', '#3C8B91', '#A4D9CC']];
+            document.querySelectorAll('input[name="default_cover"]').forEach((radio, index) => {
+                const [dark, mid, light] = palettes[index];
+                let symbol = '&lt; / &gt;';
+                if (/\bmvc\b|\bphp\b/.test(subject)) symbol = 'MVC';
+                else if (/nursing|medical|health/.test(subject)) symbol = '+';
+                else if (/chemistry|chemical/.test(subject)) symbol = '⚗';
+                else if (/biology|anatomy|ecology/.test(subject)) symbol = '⌘';
+                else if (/engineering|mechanical|electrical/.test(subject)) symbol = '⚙';
+                else if (/account/.test(subject)) symbol = '₱';
+                else if (/business|management/.test(subject)) symbol = '▰';
+                else if (/education|child|teacher/.test(subject)) symbol = '✎';
+                else if (/crimin|justice|law/.test(subject)) symbol = '★';
+                else if (/math|statistics/.test(subject)) symbol = '∑';
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${dark}"/><stop offset="1" stop-color="${mid}"/></linearGradient></defs><rect width="960" height="420" fill="url(#g)"/><circle cx="780" cy="210" r="155" fill="${light}" opacity=".18"/><circle cx="780" cy="210" r="112" fill="none" stroke="${light}" stroke-width="5" opacity=".55"/><text x="780" y="246" text-anchor="middle" fill="${light}" font-family="Arial,sans-serif" font-size="100" font-weight="700">${symbol}</text><text x="58" y="150" fill="${light}" font-family="Arial,sans-serif" font-size="20" font-weight="700">${xml(category.slice(0, 30))}</text><text x="58" y="190" fill="white" font-family="Arial,sans-serif" font-size="25" font-weight="700">${xml(code.slice(0, 24))}</text><text x="58" y="245" fill="white" font-family="Arial,sans-serif" font-size="30" font-weight="700">${xml(title.slice(0, 31))}</text><text x="58" y="365" fill="${light}" font-family="Arial,sans-serif" font-size="15" letter-spacing="4">STUDYBRIDGE  /  COVER ${index + 1}</text></svg>`;
+                const imageUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+                radio.dataset.coverPreview = imageUrl;
+                const image = radio.parentElement.querySelector('img');
+                if (image) image.src = imageUrl;
+                if (radio.checked) preview.src = imageUrl;
+            });
+        };
+        ['courseCode', 'courseTitle', 'courseCategory'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', refreshGallery);
+            document.getElementById(id)?.addEventListener('change', refreshGallery);
+        });
+        refreshGallery();
+    }
+
+    document.querySelectorAll('input[name="default_cover"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (!radio.checked) return;
+            input.value = '';
+            showError();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+            preview.src = radio.dataset.coverPreview;
+        });
+    });
+
+    input.addEventListener('change', () => {
+        showError();
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const validType = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+        const maxBytes = Number(input.dataset.maxSize || 5242880);
+        if (!validType || file.size > maxBytes) {
+            input.value = '';
+            showError(!validType ? 'Choose a JPG, PNG, or WebP image.' : 'The image must be 5 MB or smaller.');
+            return;
+        }
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(file);
+        preview.src = objectUrl;
+        document.querySelectorAll('input[name="default_cover"]').forEach((radio) => { radio.checked = false; });
+    });
+
+    const resetButton = document.getElementById('resetCourseCoverButton');
+    if (resetButton) {
+        resetButton.addEventListener('click', (event) => {
+            if (!window.confirm('Reset this course cover to its default gallery?')) {
+                event.preventDefault();
+                return;
+            }
+            event.preventDefault();
+            resetButton.form.requestSubmit(resetButton);
+        });
+    }
+}
+
+/** Show readable labels beside icon-only controls in the collapsed desktop rail. */
+function initCollapsedSidebarLabels() {
+    const sidebar = document.getElementById('dashboardSidebar');
+    if (!sidebar) return;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'sb-sidebar-tooltip';
+    bubble.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bubble);
+
+    const hide = () => bubble.classList.remove('is-visible');
+    const show = (control) => {
+        if (!document.body.classList.contains('sb-sidebar-collapsed') || window.innerWidth < 992) {
+            hide();
+            return;
+        }
+        const label = control.getAttribute('aria-label') || control.getAttribute('title');
+        if (!label) return hide();
+
+        bubble.textContent = label;
+        const rect = control.getBoundingClientRect();
+        bubble.style.left = `${rect.right + 10}px`;
+        bubble.style.top = `${rect.top + rect.height / 2}px`;
+        bubble.classList.add('is-visible');
+    };
+
+    sidebar.addEventListener('pointerover', (event) => {
+        const control = event.target.closest('.sb-sidebar-link, .sb-logout-btn');
+        if (control && sidebar.contains(control)) show(control);
+    });
+    sidebar.addEventListener('pointerout', (event) => {
+        if (event.target.closest('.sb-sidebar-link, .sb-logout-btn')) hide();
+    });
+    sidebar.addEventListener('focusin', (event) => {
+        const control = event.target.closest('.sb-sidebar-link, .sb-logout-btn');
+        if (control) show(control);
+    });
+    sidebar.addEventListener('focusout', hide);
+    window.addEventListener('resize', hide);
 }
 
 /**
@@ -374,12 +627,27 @@ function initDashboardCharts() {
         return;
     }
 
-    const renderAll = () => {
+    const renderAll = (animateDonuts = false) => {
         barCanvases.forEach((canvas) => drawBarChart(canvas));
-        donutCanvases.forEach((canvas) => drawDonutChart(canvas));
+        donutCanvases.forEach((canvas) => {
+            if (!animateDonuts || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                drawDonutChart(canvas);
+                return;
+            }
+
+            const startedAt = performance.now();
+            const duration = 900;
+            const animate = (now) => {
+                const progress = Math.min(1, (now - startedAt) / duration);
+                const easedProgress = 1 - Math.pow(1 - progress, 3);
+                drawDonutChart(canvas, easedProgress);
+                if (progress < 1) requestAnimationFrame(animate);
+            };
+            requestAnimationFrame(animate);
+        });
     };
 
-    renderAll();
+    renderAll(true);
 
     let resizeTimer = null;
     window.addEventListener('resize', () => {
@@ -492,7 +760,7 @@ function drawBarChart(canvas) {
     });
 }
 
-function drawDonutChart(canvas) {
+function drawDonutChart(canvas, progress = 1) {
     const parent = canvas.parentElement;
     if (!parent) {
         return;
@@ -547,7 +815,7 @@ function drawDonutChart(canvas) {
             if (val <= 0) {
                 return;
             }
-            const sliceAngle = (val / total) * Math.PI * 2;
+            const sliceAngle = (val / total) * Math.PI * 2 * progress;
             ctx.beginPath();
             ctx.arc(cx, cy, radius, startAngle, startAngle + sliceAngle);
             ctx.strokeStyle = colors[idx] || defaultColors[idx % defaultColors.length];

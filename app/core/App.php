@@ -118,6 +118,8 @@ class App
      */
     private function registerRoutes(): void
     {
+        $this->router->post('/help/chat', [HelpController::class, 'answer']);
+
         // System Health Check
         $this->router->get('/system-status', static function (): void {
             $dbOk = false;
@@ -130,8 +132,8 @@ class App
 
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
-                'app'      => APP_NAME,
-                'tagline'  => APP_TAGLINE,
+                'app'      => app_setting('site_name', APP_NAME),
+                'tagline'  => app_setting('site_tagline', APP_TAGLINE),
                 'php'      => PHP_VERSION,
                 'database' => $dbOk ? 'connected' : 'error',
             ]);
@@ -191,6 +193,7 @@ class App
         $this->router->post('/teacher/courses/create', [TeacherController::class, 'createCourse']);
         $this->router->get('/teacher/courses/{id}/edit', [TeacherController::class, 'showEditCourse']);
         $this->router->post('/teacher/courses/{id}/edit', [TeacherController::class, 'updateCourse']);
+        $this->router->post('/teacher/courses/{id}/cover/reset', [TeacherController::class, 'resetCourseCover']);
         $this->router->post('/teacher/courses/{id}/delete', [TeacherController::class, 'deleteCourse']);
         $this->router->get('/teacher/lessons', [TeacherController::class, 'lessons']);
         $this->router->post('/teacher/lessons', [TeacherController::class, 'saveLesson']);

@@ -69,7 +69,7 @@ $roleMenu = $sidebarMenus[$userRole] ?? $sidebarMenus['student'];
         <a href="<?= e(url(Auth::dashboardPathForRole($userRole))) ?>" class="sb-sidebar-brand text-decoration-none">
             <span class="sb-brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
             <div class="sb-brand-text">
-                <div class="lh-1"><?= e(APP_NAME) ?> AI</div>
+                <div class="lh-1"><?= e($siteName) ?></div>
                 <div class="sb-role-subtext"><?= e(ucfirst($userRole)) ?> Portal</div>
             </div>
         </a>
@@ -88,6 +88,7 @@ $roleMenu = $sidebarMenus[$userRole] ?? $sidebarMenus['student'];
             <?php foreach ($group['items'] as $item): ?>
                 <a href="<?= e(url($item['path'])) ?>"
                    title="<?= e($item['text']) ?>"
+                   aria-label="<?= e($item['text']) ?>"
                    class="sb-sidebar-link <?= is_active_route($item['path'], $item['exact']) ? 'active' : '' ?>">
                     <i class="bi <?= e($item['icon']) ?>"></i>
                     <span class="sb-sidebar-text"><?= e($item['text']) ?></span>
@@ -96,7 +97,7 @@ $roleMenu = $sidebarMenus[$userRole] ?? $sidebarMenus['student'];
         <?php endforeach; ?>
 
         <div class="sb-sidebar-label">Portal</div>
-        <a href="<?= e(url('/')) ?>" title="Public Website" class="sb-sidebar-link">
+        <a href="<?= e(url('/')) ?>" title="Public Catalog" aria-label="Public Catalog" class="sb-sidebar-link">
             <i class="bi bi-globe"></i>
             <span class="sb-sidebar-text">Public Catalog</span>
         </a>
@@ -105,7 +106,7 @@ $roleMenu = $sidebarMenus[$userRole] ?? $sidebarMenus['student'];
     <div class="sb-sidebar-footer">
         <form action="<?= e(url('/logout')) ?>" method="POST">
             <?= csrf_field() ?>
-            <button type="submit" class="sb-logout-btn" title="Logout">
+            <button type="submit" class="sb-logout-btn" title="Logout" aria-label="Logout">
                 <i class="bi bi-box-arrow-right"></i>
                 <span class="sb-sidebar-text">Logout</span>
             </button>

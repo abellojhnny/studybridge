@@ -1,0 +1,4 @@
+[2026-12-05 11:48:22] Query failed: SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'ADM-001' for key 'uq_user_profiles_id_number' | SQL: INSERT INTO user_profiles
+                 (user_id, first_name, last_name, student_or_employee_id, department, bio, phone)
+                 VALUES (:user_id, :first_name, :last_name, :id_number, :department, :bio, :phone)
+[2026-12-05 11:48:22] Uncaught PDOException: SQLSTATE[23000]: Integrity constraint violation: 1062 Duplicate entry 'ADM-001' for key 'uq_user_profiles_id_number' in /Applications/XAMPP/xamppfiles/htdocs/studybridge/app/core/Database.php:79

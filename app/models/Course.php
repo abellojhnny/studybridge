@@ -326,7 +326,10 @@ class Course extends Model
     public function findOwnedByTeacher(int $courseId, int $teacherId): ?array
     {
         return $this->db->fetch(
-            'SELECT * FROM courses WHERE id = :id AND teacher_id = :teacher_id LIMIT 1',
+            'SELECT c.*, cat.name AS category_name
+             FROM courses c
+             INNER JOIN course_categories cat ON cat.id = c.category_id
+             WHERE c.id = :id AND c.teacher_id = :teacher_id LIMIT 1',
             ['id' => $courseId, 'teacher_id' => $teacherId]
         );
     }
@@ -341,8 +344,8 @@ class Course extends Model
 
         $this->db->execute(
             'INSERT INTO courses
-             (category_id, teacher_id, course_code, title, slug, short_description, description, status, is_featured)
-             VALUES (:category_id, :teacher_id, :course_code, :title, :slug, :short_description, :description, :status, :is_featured)',
+             (category_id, teacher_id, course_code, title, slug, short_description, description, status, is_featured, thumbnail_path)
+             VALUES (:category_id, :teacher_id, :course_code, :title, :slug, :short_description, :description, :status, :is_featured, :thumbnail_path)',
             [
                 'category_id'       => (int) $data['category_id'],
                 'teacher_id'        => (int) $data['teacher_id'],
@@ -353,6 +356,7 @@ class Course extends Model
                 'description'       => trim((string) $data['description']),
                 'status'            => $data['status'] ?? 'draft',
                 'is_featured'       => !empty($data['is_featured']) ? 1 : 0,
+                'thumbnail_path'   => $data['thumbnail_path'] ?? null,
             ]
         );
 
@@ -389,6 +393,11 @@ class Course extends Model
             'id'                => $courseId,
         ];
 
+        if (array_key_exists('thumbnail_path', $data)) {
+            $sql .= ', thumbnail_path = :thumbnail_path';
+            $params['thumbnail_path'] = $data['thumbnail_path'];
+        }
+
         if (!empty($data['teacher_id'])) {
             $sql .= ', teacher_id = :teacher_id';
             $params['teacher_id'] = (int) $data['teacher_id'];
@@ -396,6 +405,15 @@ class Course extends Model
 
         $sql .= ' WHERE id = :id';
         $this->db->execute($sql, $params);
+        return true;
+    }
+
+    public function updateCourseCover(int $courseId, ?string $path): bool
+    {
+        $this->db->execute('UPDATE courses SET thumbnail_path = :path WHERE id = :id', [
+            'path' => $path,
+            'id' => $courseId,
+        ]);
         return true;
     }
 

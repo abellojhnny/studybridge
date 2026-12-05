@@ -119,6 +119,16 @@ class TeacherController extends Controller
             $this->redirect('/teacher/courses/create');
         }
 
+        $coverPath = $this->selectedDefaultCover();
+        if (!empty($_FILES['cover_image']) && (int) ($_FILES['cover_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $coverUpload = FileUpload::uploadCourseCover($_FILES['cover_image']);
+            if (!$coverUpload['success']) {
+                Auth::setFlash('danger', $coverUpload['error']);
+                $this->redirect('/teacher/courses/create');
+            }
+            $coverPath = $coverUpload['file_path'];
+        }
+
         $courseId = $this->courseModel->createCourse([
             'category_id'       => $categoryId,
             'teacher_id'        => $teacherId,
@@ -128,6 +138,7 @@ class TeacherController extends Controller
             'description'       => $description,
             'status'            => $status,
             'is_featured'       => $isFeatured,
+            'thumbnail_path'    => $coverPath,
         ]);
 
         $this->clearOldInput();
@@ -188,6 +199,17 @@ class TeacherController extends Controller
             $this->redirect('/teacher/courses/' . $id . '/edit');
         }
 
+        $oldCoverPath = (string) ($course['thumbnail_path'] ?? '');
+        $coverPath = array_key_exists('default_cover', $_POST) ? $this->selectedDefaultCover() : $oldCoverPath;
+        if (!empty($_FILES['cover_image']) && (int) ($_FILES['cover_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $coverUpload = FileUpload::uploadCourseCover($_FILES['cover_image']);
+            if (!$coverUpload['success']) {
+                Auth::setFlash('danger', $coverUpload['error']);
+                $this->redirect('/teacher/courses/' . $id . '/edit');
+            }
+            $coverPath = $coverUpload['file_path'];
+        }
+
         $this->courseModel->updateCourse($id, [
             'category_id'       => $categoryId,
             'course_code'       => $courseCode,
@@ -196,11 +218,37 @@ class TeacherController extends Controller
             'description'       => $description,
             'status'            => $status,
             'is_featured'       => $isFeatured,
+            'thumbnail_path'    => $coverPath,
         ]);
+
+        if ($oldCoverPath !== $coverPath) FileUpload::deleteCourseCover($oldCoverPath);
 
         $this->logActivity('course_updated', 'courses', $id, 'Updated course: ' . $courseCode);
         Auth::setFlash('success', 'Course updated successfully.');
         $this->redirect('/teacher/courses');
+    }
+
+    /** Reset an owned course cover to its generated default gallery. */
+    public function resetCourseCover(int $id): void
+    {
+        $this->requireCsrf();
+        $course = $this->courseModel->findOwnedByTeacher($id, (int) Auth::id());
+        if ($course === null) {
+            Auth::setFlash('danger', 'Course not found or access denied.');
+            $this->redirect('/teacher/courses');
+        }
+
+        $oldPath = (string) ($course['thumbnail_path'] ?? '');
+        $this->courseModel->updateCourseCover($id, 'default:0');
+        FileUpload::deleteCourseCover($oldPath);
+        Auth::setFlash('success', 'Course cover reset to the default gallery.');
+        $this->redirect('/teacher/courses/' . $id . '/edit');
+    }
+
+    private function selectedDefaultCover(): string
+    {
+        $selected = (string) $this->post('default_cover', '0');
+        return preg_match('/^[0-4]$/', $selected) ? 'default:' . $selected : 'default:0';
     }
 
     /**
@@ -222,6 +270,7 @@ class TeacherController extends Controller
             FileUpload::delete((string) $mat['file_path']);
         }
 
+        FileUpload::deleteCourseCover((string) ($course['thumbnail_path'] ?? ''));
         $this->courseModel->deleteById($id);
         $this->logActivity('course_deleted', 'courses', $id, 'Deleted course: ' . $course['course_code']);
         Auth::setFlash('info', 'Course "' . $course['title'] . '" has been deleted.');

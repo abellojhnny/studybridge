@@ -84,7 +84,7 @@ $booleanKeys = ['allow_registration', 'maintenance_mode', 'ai_integration_enable
                 <i class="bi bi-cpu text-forest me-1"></i> Future AI Integration Readiness
             </h3>
             <p class="small text-secondary mb-3">
-                <?= e(APP_NAME) ?> is architected so AI features (study assistant, material summaries, quiz generation, and personalized recommendations) can be plugged in via <code>config/config.php</code> once a valid external AI API key is configured.
+                <?= e($siteName) ?> is architected so AI features (study assistant, material summaries, quiz generation, and personalized recommendations) can be plugged in via <code>config/config.php</code> once a valid external AI API key is configured.
             </p>
             <div class="p-3 rounded-3 bg-forest-soft small">
                 <strong>Core System Status:</strong> 100% functional independently without requiring an external AI API key.

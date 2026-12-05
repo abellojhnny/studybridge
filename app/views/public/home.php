@@ -8,7 +8,7 @@
             <div class="col-lg-7">
                 <div class="sb-hero-badge">
                     <i class="bi bi-mortarboard"></i>
-                    <span><?= e(APP_SUBTITLE) ?></span>
+                    <span><?= e($siteSubtitle) ?></span>
                 </div>
                 <h1 class="sb-hero-title fw-bold">
                     Centralized Academic Learning &amp; Resource Hub.
@@ -141,11 +141,7 @@
                     <div class="col-md-6 col-lg-4">
                         <div class="sb-card sb-card-hover h-100 d-flex flex-column">
                             <div class="sb-course-thumb">
-                                <?php if (!empty($course['thumbnail_path'])): ?>
-                                    <img src="<?= e($course['thumbnail_path']) ?>" alt="<?= e($course['title']) ?>">
-                                <?php else: ?>
-                                    <i class="bi bi-journal-code fs-1"></i>
-                                <?php endif; ?>
+                                <img src="<?= e(CourseCover::imageUrl($course)) ?>" alt="<?= e($course['title']) ?>">
                                 <span class="sb-course-code"><?= e($course['course_code']) ?></span>
                             </div>
 

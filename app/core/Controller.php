@@ -34,6 +34,17 @@ abstract class Controller
             'pageTitle'     => APP_NAME . ' - ' . APP_TAGLINE,
         ], $data);
 
+        $siteName = app_setting('site_name', APP_NAME);
+        $siteTagline = app_setting('site_tagline', APP_TAGLINE);
+        $viewData['siteName'] = $siteName;
+        $viewData['siteTagline'] = $siteTagline;
+        $viewData['siteSubtitle'] = app_setting('site_subtitle', APP_SUBTITLE);
+        $viewData['pageTitle'] = str_replace(
+            [APP_NAME, APP_TAGLINE],
+            [$siteName, $siteTagline],
+            (string) $viewData['pageTitle']
+        );
+
         extract($viewData, EXTR_SKIP);
 
         ob_start();

@@ -4,7 +4,7 @@
         <span class="sb-hero-badge"><i class="bi bi-person-workspace"></i> Academic Faculty</span>
         <h1 class="sb-hero-title fw-bold mb-2">Meet Our Teachers &amp; Instructors</h1>
         <p class="text-light opacity-75 mb-0">
-            Dedicated educators authoring courses, curating study resources, and mentoring students on <?= e(APP_NAME) ?> AI.
+            Dedicated educators authoring courses, curating study resources, and mentoring students on <?= e($siteName) ?>.
         </p>
     </div>
 </section>
@@ -44,7 +44,7 @@
                             </div>
 
                             <p class="text-muted-ink small flex-grow-1 mb-3">
-                                <?= e(!empty($teacher['bio']) ? $teacher['bio'] : 'Course instructor and academic mentor on ' . APP_NAME . ' AI.') ?>
+                                <?= e(!empty($teacher['bio']) ? $teacher['bio'] : 'Course instructor and academic mentor on ' . $siteName . '.') ?>
                             </p>
 
                             <div class="d-flex align-items-center justify-content-between pt-3 border-top small">

@@ -1,7 +1,7 @@
 <footer class="sb-dashboard-footer d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
     <div>
-        <span class="fw-medium text-primary-ink"><?= e(APP_NAME) ?> AI</span>
-        <span>&middot; <?= e(APP_TAGLINE) ?></span>
+        <span class="fw-medium text-primary-ink"><?= e($siteName) ?></span>
+        <span>&middot; <?= e($siteTagline) ?></span>
     </div>
     <div>
         <span>&copy; <?= date('Y') ?> Smart Academic Learning &amp; Resource Management System</span>

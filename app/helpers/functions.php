@@ -39,6 +39,27 @@ if (!function_exists('asset')) {
     }
 }
 
+if (!function_exists('app_setting')) {
+    /** Read a persisted platform setting once per request, falling back to its config default. */
+    function app_setting(string $key, string $default = ''): string
+    {
+        static $settings = null;
+        if ($settings === null) {
+            $settings = [];
+            try {
+                foreach (Database::getInstance()->fetchAll('SELECT setting_key, setting_value FROM system_settings') as $row) {
+                    $settings[(string) $row['setting_key']] = (string) ($row['setting_value'] ?? '');
+                }
+            } catch (Throwable) {
+                // The config constants remain available when settings storage is unavailable.
+            }
+        }
+
+        $value = trim((string) ($settings[$key] ?? ''));
+        return $value !== '' ? $value : $default;
+    }
+}
+
 if (!function_exists('csrf_field')) {
     /**
      * Return a hidden CSRF token HTML input field.

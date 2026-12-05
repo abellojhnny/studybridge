@@ -3,7 +3,7 @@
         <div class="text-center mb-4">
             <div class="sb-brand-mark mx-auto mb-3"><i class="bi bi-person-plus-fill"></i></div>
             <h1 class="h4 fw-bold mb-1">Create Your Student Account</h1>
-            <p class="text-secondary small mb-0">Join <?= e(APP_NAME) ?> to enroll in courses, download resources, and submit coursework.</p>
+            <p class="text-secondary small mb-0">Join <?= e($siteName) ?> to enroll in courses, download resources, and submit coursework.</p>
         </div>
 
         <form action="<?= e(url('/register')) ?>" method="POST">

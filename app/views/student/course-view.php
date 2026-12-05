@@ -10,7 +10,7 @@ $progressPercent = (float) ($enrollment['progress_percent'] ?? 0);
 ?>
 
 <!-- Course Workspace Header -->
-<div class="sb-card bg-navy text-white p-4 mb-4">
+<div class="sb-card bg-navy text-white p-4 mb-4" style="background-image: linear-gradient(90deg, rgba(20,35,52,.94), rgba(20,35,52,.68)), url('<?= e(CourseCover::imageUrl($course)) ?>'); background-size: cover; background-position: center;">
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
         <div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">

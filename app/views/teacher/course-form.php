@@ -11,6 +11,11 @@ $valStatus = $isEdit ? (string) $course['status'] : old('status', 'published');
 $valShort = $isEdit ? (string) $course['short_description'] : old('short_description');
 $valDesc = $isEdit ? (string) $course['description'] : old('description');
 $valFeatured = $isEdit ? ((int) $course['is_featured'] === 1) : (old('is_featured') === '1');
+$coverCourse = $course ?? ['course_code' => $valCode ?: 'COURSE', 'title' => $valTitle ?: 'Course cover', 'category_name' => 'Learning'];
+$coverGallery = CourseCover::gallery($coverCourse);
+$savedCoverPath = (string) ($course['thumbnail_path'] ?? '');
+$selectedCoverIndex = preg_match('/^default:([0-4])$/', $savedCoverPath, $coverMatch) ? (int) $coverMatch[1] : 0;
+$coverPreview = CourseCover::imageUrl($coverCourse);
 ?>
 
 <div class="mb-3">
@@ -25,7 +30,7 @@ $valFeatured = $isEdit ? ((int) $course['is_featured'] === 1) : (old('is_feature
         Provide accurate course metadata so students can discover and enroll in your class.
     </p>
 
-    <form action="<?= e($formAction) ?>" method="POST">
+    <form action="<?= e($formAction) ?>" method="POST" enctype="multipart/form-data" id="courseForm">
         <?= csrf_field() ?>
 
         <div class="row g-3">
@@ -51,6 +56,50 @@ $valFeatured = $isEdit ? ((int) $course['is_featured'] === 1) : (old('is_feature
                        placeholder="e.g., Introduction to Web Systems & PHP MVC"
                        maxlength="180"
                        required>
+            </div>
+
+            <div class="col-12">
+                <section class="sb-course-cover-editor" aria-labelledby="courseCoverHeading" data-dynamic-course-gallery="<?= $isEdit ? '0' : '1' ?>">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <h3 class="h6 mb-1" id="courseCoverHeading">Course cover image</h3>
+                            <p class="small text-secondary mb-0">Choose one of five course-specific defaults or upload a custom image. An upload overrides the selected default.</p>
+                        </div>
+                        <?php if ($isEdit): ?>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm"
+                                    id="resetCourseCoverButton"
+                                    formaction="<?= e(url('/teacher/courses/' . (int) $course['id'] . '/cover/reset')) ?>"
+                                    formmethod="POST" formnovalidate>
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to defaults
+                            </button>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="row g-3 align-items-start">
+                        <div class="col-lg-7">
+                            <div class="sb-course-cover-gallery" role="radiogroup" aria-label="Default course cover images">
+                                <?php foreach ($coverGallery as $index => $imageUrl): ?>
+                                    <label class="sb-course-cover-option">
+                                        <input type="radio" name="default_cover" value="<?= $index ?>"
+                                               <?= (!$savedCoverPath || str_starts_with($savedCoverPath, 'default:')) && $selectedCoverIndex === $index ? 'checked' : '' ?>
+                                               data-cover-preview="<?= e($imageUrl) ?>">
+                                        <img src="<?= e($imageUrl) ?>" alt="Default course cover option <?= $index + 1 ?>">
+                                        <span><?= $index + 1 ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                            <label for="courseCoverUpload" class="form-label small fw-semibold mt-3">Upload a custom cover</label>
+                            <input class="form-control" type="file" id="courseCoverUpload" name="cover_image"
+                                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-max-size="5242880">
+                            <div class="form-text">JPG, PNG, or WebP. Maximum file size: 5 MB.</div>
+                            <div class="small text-danger mt-1 d-none" id="courseCoverError" role="alert"></div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="small fw-semibold mb-2">Preview</div>
+                            <img class="sb-course-cover-preview" id="courseCoverPreview" src="<?= e($coverPreview) ?>" alt="Course cover preview">
+                        </div>
+                    </div>
+                </section>
             </div>
 
             <div class="col-md-6">

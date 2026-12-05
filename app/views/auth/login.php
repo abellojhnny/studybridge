@@ -2,7 +2,7 @@
     <div class="sb-auth-card">
         <div class="text-center mb-4">
             <div class="sb-brand-mark mx-auto mb-3"><i class="bi bi-mortarboard-fill"></i></div>
-            <h1 class="h4 fw-bold mb-1">Sign In to <?= e(APP_NAME) ?></h1>
+            <h1 class="h4 fw-bold mb-1">Sign In to <?= e($siteName) ?></h1>
             <p class="text-secondary small mb-0">Access your courses, materials, and academic dashboard.</p>
         </div>
 
@@ -48,7 +48,7 @@
         </form>
 
         <div class="text-center pt-3 border-top small">
-            <span class="text-secondary">New student on <?= e(APP_NAME) ?>?</span>
+            <span class="text-secondary">New student on <?= e($siteName) ?>?</span>
             <a href="<?= e(url('/register')) ?>" class="fw-semibold ms-1">Create an account</a>
         </div>
     </div>

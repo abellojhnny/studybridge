@@ -27,6 +27,7 @@ $assignmentModel = new Assignment();
 $enrollmentModel = new Enrollment();
 $announcementModel = new Announcement();
 $notificationModel = new Notification();
+$categoryModel = new Category();
 
 echo "Starting STUDYBRIDGE database seeding...\n";
 
@@ -116,10 +117,41 @@ $student2Id = $userIds['maria.student@studybridge.edu'];
 $csCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = \'computer-science\' LIMIT 1');
 $itCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = \'information-technology\' LIMIT 1');
 $mathCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = \'mathematics\' LIMIT 1');
+$businessCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = \'business-management\' LIMIT 1');
+
+$categorySeeds = [
+    'education' => [
+        'name' => 'Education',
+        'description' => 'Teacher education and academic instruction programs.',
+    ],
+    'criminology' => [
+        'name' => 'Criminology',
+        'description' => 'Criminal justice, forensic science, and law enforcement programs.',
+    ],
+];
+
+foreach ($categorySeeds as $slug => $categorySeed) {
+    $existingCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = :slug LIMIT 1', ['slug' => $slug]);
+    if ($existingCategory === null) {
+        $categoryModel->createCategory([
+            'name' => $categorySeed['name'],
+            'description' => $categorySeed['description'],
+            'is_active' => true,
+        ]);
+        $existingCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = :slug LIMIT 1', ['slug' => $slug]);
+        echo " + Created category: {$categorySeed['name']}\n";
+    }
+}
+
+$educationCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = \'education\' LIMIT 1');
+$criminologyCategory = $db->fetch('SELECT id FROM course_categories WHERE slug = \'criminology\' LIMIT 1');
 
 $csCatId = (int) ($csCategory['id'] ?? 1);
 $itCatId = (int) ($itCategory['id'] ?? 1);
 $mathCatId = (int) ($mathCategory['id'] ?? 1);
+$businessCatId = (int) ($businessCategory['id'] ?? 1);
+$educationCatId = (int) ($educationCategory['id'] ?? 1);
+$criminologyCatId = (int) ($criminologyCategory['id'] ?? 1);
 
 // -----------------------------------------------------------------------------
 // 3. Seed Sample Courses
@@ -152,6 +184,56 @@ $seedCourses = [
         'title'             => 'Discrete Mathematics for Computing',
         'short_description' => 'Master logic, set theory, relations, graph structures, and algorithmic proof techniques.',
         'description'       => "A foundational mathematics course supporting relational databases, algorithm analysis, and software verification.\n\nTopics covered:\n1. Propositional & Predicate Logic\n2. Sets, Functions & Equivalence Relations\n3. Trees, Graphs & Traversals",
+        'status'            => 'published',
+        'is_featured'       => true,
+    ],
+    [
+        'category_id'       => $businessCatId,
+        'teacher_id'        => $teacher1Id,
+        'course_code'       => 'BSBA',
+        'title'             => 'Bachelor of Science in Business Administration',
+        'short_description' => 'Build competencies in financial analysis, marketing strategy, organizational management, and entrepreneurship.',
+        'description'       => "A management-focused program from Kabankalan Catholic College. Students develop practical skills in financial management and marketing management for careers in business and public organizations.",
+        'status'            => 'published',
+        'is_featured'       => true,
+    ],
+    [
+        'category_id'       => $itCatId,
+        'teacher_id'        => $teacher2Id,
+        'course_code'       => 'BSIT',
+        'title'             => 'Bachelor of Science in Information Technology',
+        'short_description' => 'Develop software, networking, database, web, and emerging technology skills through hands-on projects.',
+        'description'       => "A future-ready IT program covering software development, networking, database management, web development, and real-world application systems.",
+        'status'            => 'published',
+        'is_featured'       => true,
+    ],
+    [
+        'category_id'       => $businessCatId,
+        'teacher_id'        => $teacher1Id,
+        'course_code'       => 'BSA',
+        'title'             => 'Bachelor of Science in Accountancy',
+        'short_description' => 'Prepare for accounting practice and the CPA licensure examination through financial accounting, auditing, and taxation.',
+        'description'       => "A professional accounting program that develops competence and ethical judgment in financial accounting, auditing, taxation, and management advisory services.",
+        'status'            => 'published',
+        'is_featured'       => true,
+    ],
+    [
+        'category_id'       => $educationCatId,
+        'teacher_id'        => $teacher1Id,
+        'course_code'       => 'BECEd',
+        'title'             => 'Bachelor of Early Childhood Education',
+        'short_description' => 'Prepare educators to nurture young learners through child development, play-based learning, and inclusive practice.',
+        'description'       => "An education program focused on early childhood development. Students learn to create meaningful learning experiences that nurture curiosity, confidence, and a love for learning.",
+        'status'            => 'published',
+        'is_featured'       => true,
+    ],
+    [
+        'category_id'       => $criminologyCatId,
+        'teacher_id'        => $teacher2Id,
+        'course_code'       => 'BSCRIM',
+        'title'             => 'Bachelor of Science in Criminology',
+        'short_description' => 'Study criminal justice, forensic science, investigation, corrections, and law enforcement administration.',
+        'description'       => "A criminology program that prepares future law enforcement and public safety professionals with foundations in criminal justice, forensic science, investigation, and corrections.",
         'status'            => 'published',
         'is_featured'       => true,
     ],
