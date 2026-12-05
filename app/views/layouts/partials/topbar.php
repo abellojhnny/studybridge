@@ -45,7 +45,7 @@ $profileRoute = match ($userRole) {
             <i class="bi bi-list fs-5"></i>
         </button>
 
-        <div>
+        <div class="sb-topbar-title">
             <h1 class="h6 mb-0 fw-semibold text-primary-ink"><?= e($headerTitle ?? 'Dashboard') ?></h1>
             <?php if (!empty($headerSubtitle)): ?>
                 <div class="small text-muted-ink"><?= e($headerSubtitle) ?></div>
@@ -64,6 +64,15 @@ $profileRoute = match ($userRole) {
                 <i class="bi bi-search"></i>
             </button>
         </form>
+
+        <button type="button"
+                class="sb-icon-btn sb-theme-toggle"
+                id="themeToggle"
+                aria-label="Switch to dark mode"
+                aria-pressed="false"
+                title="Switch to dark mode">
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
+        </button>
 
         <a href="<?= e(url($notifRoute)) ?>" class="sb-icon-btn" title="Notifications">
             <i class="bi bi-bell"></i>

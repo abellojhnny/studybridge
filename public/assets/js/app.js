@@ -3,6 +3,7 @@
  */
 document.addEventListener('DOMContentLoaded', () => {
     initDashboardSidebar();
+    initThemeToggle();
     initPasswordToggles();
     initVisitorDownloadPrompts();
     initConfirmDialogs();
@@ -12,6 +13,63 @@ document.addEventListener('DOMContentLoaded', () => {
     initButtonLoadingStates();
     initAutoDismissAlerts();
 });
+
+/**
+ * Persist the selected dashboard color theme and animate the icon transition.
+ */
+function initThemeToggle() {
+    const toggle = document.getElementById('themeToggle');
+    if (!toggle) {
+        return;
+    }
+
+    const root = document.documentElement;
+    const icon = toggle.querySelector('i');
+
+    const syncToggle = () => {
+        const isDark = root.dataset.theme === 'dark';
+        toggle.setAttribute('aria-pressed', String(isDark));
+        toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+        toggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+        if (icon) {
+            icon.classList.toggle('bi-moon-stars', !isDark);
+            icon.classList.toggle('bi-sun', isDark);
+        }
+    };
+
+    syncToggle();
+    toggle.addEventListener('click', () => {
+        const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        const applyTheme = () => {
+            root.dataset.theme = nextTheme;
+            syncToggle();
+        };
+
+        try {
+            window.localStorage.setItem('sb_theme', nextTheme);
+        } catch (error) {}
+
+        toggle.classList.remove('is-animating');
+        void toggle.offsetWidth;
+        toggle.classList.add('is-animating');
+
+        if (typeof document.startViewTransition === 'function') {
+            const bounds = toggle.getBoundingClientRect();
+            root.style.setProperty('--sb-theme-origin', `${bounds.left + bounds.width / 2}px ${bounds.top + bounds.height / 2}px`);
+            const transition = document.startViewTransition(applyTheme);
+            const clearOrigin = () => root.style.removeProperty('--sb-theme-origin');
+            transition.finished.then(clearOrigin, clearOrigin);
+        } else {
+            root.classList.add('sb-theme-changing');
+            applyTheme();
+            window.setTimeout(() => root.classList.remove('sb-theme-changing'), 580);
+        }
+
+        window.setTimeout(() => {
+            toggle.classList.remove('is-animating');
+        }, 620);
+    });
+}
 
 /**
  * Desktop collapsible slim sidebar (persisted in localStorage) + mobile drawer.

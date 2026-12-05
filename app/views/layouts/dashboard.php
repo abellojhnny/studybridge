@@ -9,9 +9,23 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <script>
+        try {
+            document.documentElement.dataset.theme = window.localStorage.getItem('sb_theme') === 'dark' ? 'dark' : 'light';
+        } catch (error) {
+            document.documentElement.dataset.theme = 'light';
+        }
+    </script>
     <link href="<?= e(asset('css/style.css')) ?>" rel="stylesheet">
 </head>
 <body class="sb-dashboard-body">
+<script>
+try {
+    if (window.innerWidth >= 992 && window.localStorage.getItem('sb_sidebar_collapsed') === '1') {
+        document.body.classList.add('sb-sidebar-collapsed');
+    }
+} catch (error) {}
+</script>
 
 <?php require __DIR__ . DIRECTORY_SEPARATOR . 'partials' . DIRECTORY_SEPARATOR . 'sidebar.php'; ?>
 <?php require __DIR__ . DIRECTORY_SEPARATOR . 'partials' . DIRECTORY_SEPARATOR . 'topbar.php'; ?>

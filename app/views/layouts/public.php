@@ -3,28 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= e($pageTitle ?? APP_NAME . ' - ' . APP_TAGLINE) ?></title>
+    <title><?= e($pageTitle ?? APP_NAME . ' AI - ' . APP_TAGLINE) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <script>
+        try {
+            document.documentElement.dataset.theme = window.localStorage.getItem('sb_theme') === 'dark' ? 'dark' : 'light';
+        } catch (error) {
+            document.documentElement.dataset.theme = 'light';
+        }
+    </script>
     <link href="<?= e(asset('css/style.css')) ?>" rel="stylesheet">
 </head>
 <body>
 
-<nav class="navbar navbar-expand-lg fixed-top sb-navbar">
+<nav class="navbar navbar-expand-lg fixed-top sb-navbar <?= is_active_route('/', true) ? 'sb-navbar-home' : '' ?>">
     <div class="container">
         <a class="navbar-brand sb-brand" href="<?= e(url('/')) ?>">
             <span class="sb-brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
-            <span><?= e(APP_NAME) ?></span>
+            <span class="sb-brand-name"><?= e(APP_NAME) ?> AI</span>
         </a>
 
-        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNavbar" aria-controls="publicNavbar" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
+        <button class="navbar-toggler sb-menu-toggle" type="button" data-bs-toggle="offcanvas" data-bs-target="#publicNavbar" aria-controls="publicNavbar" aria-expanded="false" aria-label="Open navigation menu">
+            <i class="bi bi-list" aria-hidden="true"></i>
         </button>
 
-        <div class="collapse navbar-collapse" id="publicNavbar">
+        <div class="offcanvas-lg offcanvas-start navbar-collapse sb-public-nav-drawer" tabindex="-1" id="publicNavbar" aria-labelledby="publicNavbarLabel">
+            <div class="offcanvas-header d-lg-none">
+                <h2 class="offcanvas-title h6 mb-0" id="publicNavbarLabel">Menu</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close menu"></button>
+            </div>
+            <div class="offcanvas-body">
             <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1">
                 <li class="nav-item">
                     <a class="nav-link <?= is_active_route('/', true) ? 'active' : '' ?>" href="<?= e(url('/')) ?>">Home</a>
@@ -44,13 +56,21 @@
             </ul>
 
             <div class="d-flex align-items-center gap-2">
+                <button type="button"
+                        class="sb-icon-btn sb-theme-toggle"
+                        id="themeToggle"
+                        aria-label="Switch to dark mode"
+                        aria-pressed="false"
+                        title="Switch to dark mode">
+                    <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                </button>
                 <?php if (!empty($authUser)): ?>
                     <a href="<?= e(url(Auth::dashboardPathForRole((string) $authUser['role']))) ?>" class="btn btn-forest btn-sm">
-                        <i class="bi bi-speedometer2 me-1"></i> Dashboard
+                        <i class="bi bi-grid-1x2 me-1"></i> Dashboard
                     </a>
                     <form action="<?= e(url('/logout')) ?>" method="POST" class="d-inline">
                         <?= csrf_field() ?>
-                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                        <button type="submit" class="btn btn-outline-forest btn-sm">
                             <i class="bi bi-box-arrow-right me-1"></i> Logout
                         </button>
                     </form>
@@ -59,15 +79,16 @@
                     <a href="<?= e(url('/register')) ?>" class="btn btn-forest btn-sm">Get Started</a>
                 <?php endif; ?>
             </div>
+            </div>
         </div>
     </div>
 </nav>
 
-<main class="sb-public-main">
+<main class="sb-public-main <?= is_active_route('/', true) ? 'sb-public-home' : '' ?>">
     <?php if (!empty($flashMessages)): ?>
         <div class="container pt-3">
             <?php foreach ($flashMessages as $flash): ?>
-                <div class="alert alert-<?= e($flash['type'] ?? 'info') ?> alert-dismissible fade show shadow-sm border-0" role="alert" data-auto-dismiss="true">
+                <div class="alert alert-<?= e($flash['type'] ?? 'info') ?> alert-dismissible fade show border shadow-sm" role="alert" data-auto-dismiss="true">
                     <?= e($flash['message'] ?? '') ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
@@ -83,18 +104,18 @@
         <div class="row g-4">
             <div class="col-lg-4">
                 <div class="d-flex align-items-center gap-2 mb-3">
-                    <span class="sb-brand-mark bg-forest-soft"><i class="bi bi-mortarboard-fill"></i></span>
-                    <span class="fs-5 fw-bold text-white"><?= e(APP_NAME) ?></span>
+                    <span class="sb-brand-mark bg-sb-green-soft"><i class="bi bi-mortarboard-fill"></i></span>
+                    <span class="fs-6 fw-bold text-white"><?= e(APP_NAME) ?> AI</span>
                 </div>
                 <p class="small mb-2"><?= e(APP_SUBTITLE) ?></p>
-                <p class="small text-lime fw-semibold mb-0"><?= e(APP_TAGLINE) ?></p>
+                <p class="small fw-semibold text-white mb-0"><?= e(APP_TAGLINE) ?></p>
             </div>
             <div class="col-6 col-lg-2">
                 <h6>Explore</h6>
                 <ul class="list-unstyled d-grid gap-2">
                     <li><a href="<?= e(url('/')) ?>">Home</a></li>
                     <li><a href="<?= e(url('/courses')) ?>">Course Catalog</a></li>
-                    <li><a href="<?= e(url('/teachers')) ?>">Faculty &amp; Teachers</a></li>
+                    <li><a href="<?= e(url('/teachers')) ?>">Teachers</a></li>
                     <li><a href="<?= e(url('/announcements')) ?>">Announcements</a></li>
                 </ul>
             </div>
@@ -102,7 +123,7 @@
                 <h6>Academic Access</h6>
                 <ul class="list-unstyled d-grid gap-2">
                     <li><a href="<?= e(url('/about')) ?>">About StudyBridge</a></li>
-                    <li><a href="<?= e(url('/login')) ?>">Student &amp; Faculty Login</a></li>
+                    <li><a href="<?= e(url('/login')) ?>">Log In</a></li>
                     <li><a href="<?= e(url('/register')) ?>">Student Registration</a></li>
                     <li><a href="<?= e(url('/forgot-password')) ?>">Reset Password</a></li>
                 </ul>
@@ -110,13 +131,13 @@
             <div class="col-lg-3">
                 <h6>Platform Standards</h6>
                 <p class="small mb-1"><i class="bi bi-shield-check me-2"></i>Role-Based Academic Access</p>
-                <p class="small mb-1"><i class="bi bi-folder-check me-2"></i>Organized Course Materials</p>
-                <p class="small mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Assignment &amp; Progress Tracking</p>
+                <p class="small mb-1"><i class="bi bi-folder-check me-2"></i>Organized Study Materials</p>
+                <p class="small mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Progress &amp; Grade Tracking</p>
             </div>
         </div>
-        <hr class="border-secondary opacity-25 my-4">
+        <hr class="border-light opacity-25 my-4">
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center small">
-            <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?>. All rights reserved.</span>
+            <span>&copy; <?= date('Y') ?> <?= e(APP_NAME) ?> AI. All rights reserved.</span>
             <span><?= e(APP_TAGLINE) ?></span>
         </div>
     </div>
@@ -127,13 +148,13 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold" id="visitorAuthModalLabel">
-                    <i class="bi bi-lock-fill text-forest me-2"></i>Account Required to Download
+                <h5 class="modal-title fw-semibold" id="visitorAuthModalLabel">
+                    <i class="bi bi-lock-fill text-sb-green me-2"></i>Account Required to Download
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body pt-2">
-                <p class="text-secondary mb-3">
+                <p class="text-muted-ink mb-3">
                     To download <strong id="visitorModalMaterialTitle">this learning resource</strong>, enroll in courses, or submit assignments, please sign in or create a free student account.
                 </p>
                 <div class="d-grid gap-2">
@@ -155,8 +176,8 @@
         <div class="modal-content border-0 shadow-lg rounded-4">
             <div class="modal-body p-4 text-center">
                 <div class="mb-3 text-warning fs-1"><i class="bi bi-exclamation-circle"></i></div>
-                <h6 class="fw-bold mb-2">Confirm Action</h6>
-                <p class="text-secondary small mb-4" id="confirmActionMessage">Are you sure you want to proceed?</p>
+                <h6 class="fw-semibold mb-2">Confirm Action</h6>
+                <p class="text-muted-ink small mb-4" id="confirmActionMessage">Are you sure you want to proceed?</p>
                 <div class="d-flex justify-content-center gap-2">
                     <button type="button" class="btn btn-light btn-sm px-3" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger btn-sm px-3" id="confirmActionSubmitBtn">Confirm</button>
